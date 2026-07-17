@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { IconBell, IconSearch, IconSun, IconMoon, IconMenu2, IconPlus } from '@tabler/icons-react'
+import { IconSun, IconMoon, IconMenu2, IconPlus } from '@tabler/icons-react'
 
 interface TopbarAction {
   label: string
@@ -10,7 +10,7 @@ interface TopbarAction {
 
 interface TopbarProps {
   title: string
-  subtitle: string
+  subtitle: React.ReactNode
   action?: TopbarAction
   onMenuOpen?: () => void
 }
@@ -63,7 +63,7 @@ export default function Topbar({ title, subtitle, action, onMenuOpen }: TopbarPr
             onClick={onMenuOpen}
             aria-label="Open menu"
             className="flex md:hidden"
-            style={{ ...iconBtnStyle, flexShrink: 0 }}
+            style={{ ...iconBtnStyle, display: undefined, flexShrink: 0 }}
             onMouseEnter={e => { e.currentTarget.style.color = 'var(--text)'; e.currentTarget.style.borderColor = 'var(--border-2)' }}
             onMouseLeave={e => { e.currentTarget.style.color = 'var(--text-dim)'; e.currentTarget.style.borderColor = 'var(--border)' }}
           >
@@ -81,29 +81,6 @@ export default function Topbar({ title, subtitle, action, onMenuOpen }: TopbarPr
         {/* Right: search (desktop) + theme + bell + action */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
 
-          {/* Search bar — desktop only */}
-          <div
-            className="hidden md:flex"
-            style={{
-              alignItems: 'center', gap: 8,
-              padding: '0 12px', height: 34, borderRadius: 10,
-              background: 'var(--surface)', border: '1px solid var(--border)',
-              cursor: 'text', minWidth: 200,
-            }}
-          >
-            <IconSearch size={14} strokeWidth={1.75} style={{ color: 'var(--text-mute)', flexShrink: 0 }} />
-            <span style={{ fontSize: 13, color: 'var(--text-mute)', flex: 1, userSelect: 'none' }}>
-              Search properties, tenants…
-            </span>
-            <kbd style={{
-              fontSize: 10.5, padding: '1px 5px', borderRadius: 4,
-              background: 'var(--surface-2)', border: '1px solid var(--border-2)',
-              color: 'var(--text-mute)', fontFamily: 'inherit', lineHeight: 1.6,
-            }}>
-              ⌘K
-            </kbd>
-          </div>
-
           {/* Theme toggle */}
           <button
             type="button"
@@ -114,24 +91,6 @@ export default function Topbar({ title, subtitle, action, onMenuOpen }: TopbarPr
             onMouseLeave={e => { e.currentTarget.style.color = 'var(--text-dim)'; e.currentTarget.style.borderColor = 'var(--border)' }}
           >
             {isDark ? <IconSun size={15} strokeWidth={1.75} /> : <IconMoon size={15} strokeWidth={1.75} />}
-          </button>
-
-          {/* Notifications bell */}
-          <button
-            type="button"
-            aria-label="Notifications"
-            style={{ ...iconBtnStyle, position: 'relative' }}
-            onMouseEnter={e => { e.currentTarget.style.color = 'var(--text)'; e.currentTarget.style.borderColor = 'var(--border-2)' }}
-            onMouseLeave={e => { e.currentTarget.style.color = 'var(--text-dim)'; e.currentTarget.style.borderColor = 'var(--border)' }}
-          >
-            <IconBell size={15} strokeWidth={1.75} />
-            <span style={{
-              position: 'absolute', top: 7, right: 7,
-              width: 7, height: 7, borderRadius: '50%',
-              background: 'var(--rose)',
-              boxShadow: '0 0 0 1.5px var(--bg)',
-              pointerEvents: 'none',
-            }} />
           </button>
 
           {/* Primary action — "+" on mobile, full label on desktop */}

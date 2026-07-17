@@ -209,3 +209,33 @@ body {
 [data-theme="light"] .crystal-modal {
   box-shadow: 0 24px 60px -12px rgba(15,23,42,0.22), 0 0 0 1px rgba(255,255,255,0.8) inset;
 }
+
+/* Skeleton loaders — greyed-out placeholder boxes with a periodic shine sweep */
+.crystal-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255,255,255,0.09);
+  border-radius: 6px;
+}
+.crystal-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+  animation: crystal-shimmer 1.8s ease-in-out infinite;
+}
+[data-theme="light"] .crystal-skeleton {
+  background: rgba(15,23,42,0.08);
+}
+[data-theme="light"] .crystal-skeleton::after {
+  background: linear-gradient(90deg, transparent, rgba(15,23,42,0.06), transparent);
+}
+@keyframes crystal-shimmer {
+  0%   { transform: translateX(-100%); }
+  60%  { transform: translateX(100%); }
+  100% { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crystal-skeleton::after { animation: none; }
+}

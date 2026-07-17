@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useOrgData, type TenancyRow } from '@/lib/org-data-context'
 import CrystalSelect from '@/components/ui/CrystalSelect'
 import CrystalDatePicker from '@/components/ui/CrystalDatePicker'
+import Skeleton from '@/components/ui/Skeleton'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -682,7 +683,7 @@ export default function TenanciesPage() {
   const filtered      = applyFilter(tenancies, tab)
 
   const subtitle = loading
-    ? 'Loading…'
+    ? <Skeleton width={160} height={12} style={{ display: 'inline-block', verticalAlign: 'text-bottom' }} />
     : `${activeCount} active · ${expiringCount} expiring within 60 days`
 
   async function handleAdded() {
@@ -726,9 +727,104 @@ export default function TenanciesPage() {
             </div>
 
             {loading ? (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
-                <p style={{ fontSize: 12, color: 'var(--text-mute)' }}>Loading tenancies…</p>
-              </div>
+              <>
+                {/* ── Desktop skeleton table — mirrors the real table's chrome ── */}
+                <div className="hidden md:block" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', boxShadow: '0 1px 0 rgba(255,255,255,0.06) inset, 0 8px 24px -8px rgba(0,0,0,0.28)' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                        <th style={thStyle}>Tenant</th>
+                        <th style={thStyle}>Property / Unit</th>
+                        <th style={{ ...thStyle, width: 1 }}>Rent</th>
+                        <th style={{ ...thStyle, width: 1 }}>Start</th>
+                        <th style={{ ...thStyle, width: 1 }}>End</th>
+                        <th style={{ ...thStyle, width: 1 }}>Status</th>
+                        <th style={{ ...thStyle, width: 1, backgroundImage: 'none' }}>Deposit</th>
+                        <th style={{ ...thStyle, width: 1, backgroundImage: 'none' }}></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[0, 1, 2, 3, 4].map((r, i, arr) => (
+                        <tr key={r} style={{ borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                          <td style={tdBase}>
+                            <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={[118, 96, 132, 104, 90][r]} height={12} />
+                            </span>
+                          </td>
+                          <td style={tdBase}>
+                            <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={[128, 112, 96, 136, 108][r]} height={12} />
+                            </span>
+                            <span style={{ height: 15.75, marginTop: 2, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={44} height={10} />
+                            </span>
+                          </td>
+                          <td style={tdBase}>
+                            <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={64} height={12} />
+                            </span>
+                          </td>
+                          <td style={tdBase}>
+                            <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={72} height={11} />
+                            </span>
+                          </td>
+                          <td style={tdBase}>
+                            <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={72} height={11} />
+                            </span>
+                          </td>
+                          <td style={tdBase}><Skeleton width={64} height={20} radius={999} /></td>
+                          <td style={{ ...tdBase, backgroundImage: 'none' }}><Skeleton width={76} height={20} radius={999} /></td>
+                          <td style={{ ...tdBase, textAlign: 'right', backgroundImage: 'none' }}>
+                            <span style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                              <Skeleton width={30} height={26} radius={7} />
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* ── Mobile skeleton cards — mirror the real card layout ── */}
+                <div className="flex md:hidden" style={{ flexDirection: 'column', gap: 10 }}>
+                  {[0, 1, 2].map(r => (
+                    <div key={r} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 14 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <span style={{ height: 20.25, marginBottom: 2, display: 'flex', alignItems: 'center' }}>
+                            <Skeleton width={[128, 104, 140][r]} height={13} />
+                          </span>
+                          <span style={{ height: 17.25, display: 'flex', alignItems: 'center' }}>
+                            <Skeleton width={[152, 168, 132][r]} height={11} />
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                          <Skeleton width={64} height={20} radius={999} />
+                          <Skeleton width={76} height={20} radius={999} />
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ height: 21, display: 'flex', alignItems: 'center' }}>
+                          <Skeleton width={84} height={14} />
+                        </span>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
+                          <Skeleton width={92} height={10} />
+                          <Skeleton width={80} height={10} />
+                        </div>
+                      </div>
+                      <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--text-mute)', fontSize: 11 }}>
+                          <IconChevronDown size={12} strokeWidth={2} />
+                          <span>Tap for details</span>
+                        </div>
+                        <Skeleton width={62} height={26} radius={7} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
             ) : filtered.length === 0 ? (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
                 <div style={{ textAlign: 'center' }}>

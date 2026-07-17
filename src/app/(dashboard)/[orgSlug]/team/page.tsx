@@ -7,6 +7,7 @@ import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import { useOrgData, type MemberRow, type InviteRow, type RoleOption } from '@/lib/org-data-context'
 import CrystalSelect from '@/components/ui/CrystalSelect'
+import Skeleton from '@/components/ui/Skeleton'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -238,7 +239,7 @@ export default function TeamPage() {
   const activeCount  = members.filter(m => m.is_active).length
   const pendingCount = invites.filter(i => !i.accepted_at && !isExpired(i.expires_at)).length
   const subtitle     = loading
-    ? 'Loading…'
+    ? <Skeleton width={190} height={12} style={{ display: 'inline-block', verticalAlign: 'text-bottom' }} />
     : `${members.length} member${members.length !== 1 ? 's' : ''} · ${activeCount} active${pendingCount > 0 ? ` · ${pendingCount} pending invite${pendingCount !== 1 ? 's' : ''}` : ''}`
 
   return (
@@ -247,8 +248,91 @@ export default function TeamPage() {
         <PageWrapper>
 
           {loading ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
-              <p style={{ fontSize: 12, color: 'var(--text-mute)' }}>Loading team…</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+
+              {/* ── Members skeleton — mirrors the real table's chrome ── */}
+              <div>
+                <SectionHeading>Members</SectionHeading>
+                <div style={tableCard}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                        <th style={thStyle}>Name</th>
+                        <th style={thStyle}>Role</th>
+                        <th style={thStyle}>Joined</th>
+                        <th style={thStyle}>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[0, 1, 2].map((r, i, arr) => (
+                        <tr key={r} style={{ borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                          <td style={tdBase}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <Skeleton width={30} height={30} radius={999} />
+                              <Skeleton width={[116, 96, 132][r]} height={12} />
+                            </div>
+                          </td>
+                          <td style={tdBase}><Skeleton width={72} height={20} radius={999} /></td>
+                          <td style={tdBase}>
+                            <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={72} height={11} />
+                            </span>
+                          </td>
+                          <td style={tdBase}><Skeleton width={58} height={20} radius={999} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* ── Invitations skeleton — mirrors the real table's chrome ── */}
+              <div>
+                <SectionHeading>Invitations</SectionHeading>
+                <div style={tableCard}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                        <th style={thStyle}>Email</th>
+                        <th style={thStyle}>Role</th>
+                        <th style={thStyle}>Sent</th>
+                        <th style={thStyle}>Expires</th>
+                        <th style={thStyle}>Status</th>
+                        <th style={thStyle}></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[0, 1].map((r, i, arr) => (
+                        <tr key={r} style={{ borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                          <td style={tdBase}>
+                            <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={[172, 148][r]} height={12} />
+                            </span>
+                          </td>
+                          <td style={tdBase}><Skeleton width={72} height={20} radius={999} /></td>
+                          <td style={tdBase}>
+                            <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={72} height={11} />
+                            </span>
+                          </td>
+                          <td style={tdBase}>
+                            <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={72} height={11} />
+                            </span>
+                          </td>
+                          <td style={tdBase}><Skeleton width={64} height={20} radius={999} /></td>
+                          <td style={{ ...tdBase, textAlign: 'right' }}>
+                            <span style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                              <Skeleton width={26} height={26} radius={6} />
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>

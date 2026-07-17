@@ -15,7 +15,7 @@ interface AppShellAction {
 interface AppShellProps {
   children: React.ReactNode
   title: string
-  subtitle: string
+  subtitle: React.ReactNode
   action?: AppShellAction
 }
 

@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useOrgData, type IssueRow } from '@/lib/org-data-context'
 import CrystalSelect from '@/components/ui/CrystalSelect'
 import CrystalDatePicker from '@/components/ui/CrystalDatePicker'
+import Skeleton from '@/components/ui/Skeleton'
 
 const PRIORITY_OPTIONS = [
   { value: 'emergency', label: 'Emergency' },
@@ -624,7 +625,7 @@ export default function MaintenancePage() {
   const openCount   = issues.filter(i => i.status === 'open').length
   const urgentCount = issues.filter(i => i.priority === 'emergency' || i.priority === 'urgent').length
   const subtitle    = loading
-    ? 'Loading…'
+    ? <Skeleton width={170} height={12} style={{ display: 'inline-block', verticalAlign: 'text-bottom' }} />
     : `${issues.length} issue${issues.length !== 1 ? 's' : ''} · ${openCount} open${urgentCount > 0 ? ` · ${urgentCount} urgent` : ''}`
 
   const issuesByColumn = COLUMNS.reduce<Record<string, IssueRow[]>>((acc, col) => {
@@ -642,9 +643,94 @@ export default function MaintenancePage() {
         <PageWrapper>
 
           {loading ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
-              <p style={{ fontSize: 12, color: 'var(--text-mute)' }}>Loading issues…</p>
-            </div>
+            <>
+              {/* ── Desktop: kanban skeleton — real column headers, mirrored cards ── */}
+              <div className="hidden md:flex" style={{ gap: 16, alignItems: 'flex-start' }}>
+                {COLUMNS.map((col, ci) => (
+                  <div key={col.key} style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+                    <div style={{
+                      display: 'flex', alignItems: 'center', gap: 8,
+                      padding: '0 0 12px', borderBottom: `2px solid ${col.accent}`, marginBottom: 12,
+                    }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text)', letterSpacing: '0.01em' }}>
+                        {col.label}
+                      </span>
+                      <Skeleton width={20} height={18} radius={6} />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {Array.from({ length: 2 - (ci % 2) }).map((_, i) => (
+                        <div key={i} style={{
+                          background: 'var(--surface)',
+                          border: '1px solid var(--border)',
+                          borderLeft: '3px solid var(--border-2)',
+                          borderRadius: 10,
+                          padding: '11px 12px',
+                          backdropFilter: 'blur(12px)',
+                          WebkitBackdropFilter: 'blur(12px)',
+                          boxShadow: '0 1px 0 rgba(255,255,255,0.04) inset, 0 4px 12px -4px rgba(0,0,0,0.22)',
+                        }}>
+                          <span style={{ height: 17, display: 'flex', alignItems: 'center' }}>
+                            <Skeleton width={(ci + i) % 2 ? '78%' : '62%'} height={12} />
+                          </span>
+                          <span style={{ height: 16.5, marginTop: 8, display: 'flex', alignItems: 'center' }}>
+                            <Skeleton width="52%" height={11} />
+                          </span>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <Skeleton width={54} height={18} radius={999} />
+                              <Skeleton width={54} height={10} />
+                            </div>
+                            <Skeleton width={88} height={24} radius={7} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* ── Mobile: tab bar chrome + mirrored issue cards ── */}
+              <div className="flex md:hidden flex-col" style={{ gap: 12 }}>
+                <div style={{
+                  display: 'flex', gap: 4, padding: 4,
+                  background: 'var(--surface)', border: '1px solid var(--border)',
+                  borderRadius: 12,
+                }}>
+                  {COLUMNS.map(col => (
+                    <div key={col.key} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '7px 0' }}>
+                      <span style={{ fontSize: 10.5, color: 'var(--text-mute)', whiteSpace: 'nowrap' }}>{col.label}</span>
+                      <Skeleton width={18} height={15} radius={5} />
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {[0, 1, 2].map(r => (
+                    <div key={r} style={{
+                      background: 'var(--surface)',
+                      border: '1px solid var(--border)',
+                      borderLeft: '3px solid var(--border-2)',
+                      borderRadius: 10,
+                      padding: '12px 14px',
+                      boxShadow: '0 1px 0 rgba(255,255,255,0.04) inset, 0 4px 12px -4px rgba(0,0,0,0.22)',
+                    }}>
+                      <span style={{ height: 17.5, display: 'flex', alignItems: 'center' }}>
+                        <Skeleton width={[168, 132, 188][r]} height={13} />
+                      </span>
+                      <span style={{ height: 17.25, marginTop: 8, display: 'flex', alignItems: 'center' }}>
+                        <Skeleton width={[124, 148, 108][r]} height={11} />
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <Skeleton width={54} height={18} radius={999} />
+                          <Skeleton width={58} height={10} />
+                        </div>
+                        <Skeleton width={88} height={24} radius={7} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
           ) : (
             <>
               {/* ── Desktop: Kanban board ──────────────────────────────── */}

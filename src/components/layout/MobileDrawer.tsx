@@ -19,6 +19,7 @@ import {
 } from '@tabler/icons-react'
 import { createClient } from '@/lib/supabase/client'
 import type { UserRole } from '@/lib/types'
+import Skeleton from '@/components/ui/Skeleton'
 
 // ── Nav definition (mirrors Sidebar) ─────────────────────────────────────────
 
@@ -286,9 +287,11 @@ export default function MobileDrawer({
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {userName || 'Loading…'}
+                  {userName || <Skeleton width={100} height={12} style={{ margin: '3.75px 0' }} />}
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>{userRoleLabel}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>
+                  {userRoleLabel || <Skeleton width={56} height={9} style={{ margin: '4.13px 0' }} />}
+                </div>
               </div>
               <button
                 onClick={handleSignOut}

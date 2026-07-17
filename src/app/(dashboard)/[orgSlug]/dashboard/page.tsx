@@ -7,6 +7,7 @@ import { IconAlertTriangle } from '@tabler/icons-react'
 import Link from 'next/link'
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
+import Skeleton from '@/components/ui/Skeleton'
 import { createClient } from '@/lib/supabase/client'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -141,6 +142,25 @@ function EmptyRow({ cols, message }: { cols: number; message: string }) {
         {message}
       </td>
     </tr>
+  )
+}
+
+// Two 33px rows = 66px total, matching EmptyRow's height exactly so the card
+// is the same size while loading as when it settles empty.
+function SkeletonRows({ cols, rows = 2 }: { cols: number; rows?: number }) {
+  const widths = ['70%', '55%', '80%', '45%', '60%']
+  return (
+    <>
+      {Array.from({ length: rows }).map((_, r) => (
+        <tr key={r}>
+          {Array.from({ length: cols }).map((_, c) => (
+            <td key={c} style={{ padding: c === 0 ? '11px 8px 11px 0' : '11px 0 11px 8px' }}>
+              <Skeleton width={widths[(r * 2 + c * 3) % widths.length]} height={11} />
+            </td>
+          ))}
+        </tr>
+      ))}
+    </>
   )
 }
 
@@ -320,7 +340,7 @@ export default function DashboardPage() {
   const expiringAnim   = useCountUp(expiringCount)
 
   const subtitle = loading
-    ? 'Loading…'
+    ? <Skeleton width={190} height={12} style={{ display: 'inline-block', verticalAlign: 'text-bottom' }} />
     : `${activeCount} active tenancies · ${voidCount} void unit${voidCount !== 1 ? 's' : ''}`
 
   // ─── Shared card style ───────────────────────────────────────────────────────
@@ -380,12 +400,25 @@ export default function DashboardPage() {
             <p style={{ fontSize: 11, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-mute)', marginBottom: 8 }}>
               Monthly Rent Roll
             </p>
-            <p style={{ fontSize: 24, fontWeight: 600, color: 'var(--text)', lineHeight: 1.1 }}>
-              £{rentRollAnim.toLocaleString('en-GB')}
-            </p>
-            <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
-              {activeCount} active tenancies
-            </p>
+            {loading ? (
+              <>
+                <div style={{ height: 26.4, display: 'flex', alignItems: 'center' }}>
+                  <Skeleton width={88} height={24} />
+                </div>
+                <div style={{ height: 16.5, marginTop: 4, display: 'flex', alignItems: 'center' }}>
+                  <Skeleton width={104} height={11} />
+                </div>
+              </>
+            ) : (
+              <>
+                <p style={{ fontSize: 24, fontWeight: 600, color: 'var(--text)', lineHeight: 1.1 }}>
+                  £{rentRollAnim.toLocaleString('en-GB')}
+                </p>
+                <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
+                  {activeCount} active tenancies
+                </p>
+              </>
+            )}
           </div>
 
           {/* Arrears */}
@@ -393,12 +426,25 @@ export default function DashboardPage() {
             <p style={{ fontSize: 11, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-mute)', marginBottom: 8 }}>
               Arrears
             </p>
-            <p style={{ fontSize: 24, fontWeight: 600, color: arrears > 0 ? 'var(--rose)' : 'var(--mint)', lineHeight: 1.1 }}>
-              £{arrearsAnim.toLocaleString('en-GB')}
-            </p>
-            <p style={{ fontSize: 11, color: arrears > 0 ? 'var(--rose)' : 'var(--text-dim)', marginTop: 4, opacity: arrears > 0 ? 0.8 : 1 }}>
-              {arrearsCount > 0 ? `${arrearsCount} tenant${arrearsCount !== 1 ? 's' : ''} overdue` : 'All payments up to date'}
-            </p>
+            {loading ? (
+              <>
+                <div style={{ height: 26.4, display: 'flex', alignItems: 'center' }}>
+                  <Skeleton width={64} height={24} />
+                </div>
+                <div style={{ height: 16.5, marginTop: 4, display: 'flex', alignItems: 'center' }}>
+                  <Skeleton width={120} height={11} />
+                </div>
+              </>
+            ) : (
+              <>
+                <p style={{ fontSize: 24, fontWeight: 600, color: arrears > 0 ? 'var(--rose)' : 'var(--mint)', lineHeight: 1.1 }}>
+                  £{arrearsAnim.toLocaleString('en-GB')}
+                </p>
+                <p style={{ fontSize: 11, color: arrears > 0 ? 'var(--rose)' : 'var(--text-dim)', marginTop: 4, opacity: arrears > 0 ? 0.8 : 1 }}>
+                  {arrearsCount > 0 ? `${arrearsCount} tenant${arrearsCount !== 1 ? 's' : ''} overdue` : 'All payments up to date'}
+                </p>
+              </>
+            )}
           </div>
 
           {/* Void Units */}
@@ -406,12 +452,25 @@ export default function DashboardPage() {
             <p style={{ fontSize: 11, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-mute)', marginBottom: 8 }}>
               Void Units
             </p>
-            <p style={{ fontSize: 24, fontWeight: 600, color: voidCount > 0 ? 'var(--amber)' : 'var(--mint)', lineHeight: 1.1 }}>
-              {voidsAnim}
-            </p>
-            <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
-              of {totalUnits} unit{totalUnits !== 1 ? 's' : ''} vacant
-            </p>
+            {loading ? (
+              <>
+                <div style={{ height: 26.4, display: 'flex', alignItems: 'center' }}>
+                  <Skeleton width={36} height={24} />
+                </div>
+                <div style={{ height: 16.5, marginTop: 4, display: 'flex', alignItems: 'center' }}>
+                  <Skeleton width={88} height={11} />
+                </div>
+              </>
+            ) : (
+              <>
+                <p style={{ fontSize: 24, fontWeight: 600, color: voidCount > 0 ? 'var(--amber)' : 'var(--mint)', lineHeight: 1.1 }}>
+                  {voidsAnim}
+                </p>
+                <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
+                  of {totalUnits} unit{totalUnits !== 1 ? 's' : ''} vacant
+                </p>
+              </>
+            )}
           </div>
 
           {/* Expiring Soon */}
@@ -419,12 +478,25 @@ export default function DashboardPage() {
             <p style={{ fontSize: 11, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-mute)', marginBottom: 8 }}>
               Expiring Soon
             </p>
-            <p style={{ fontSize: 24, fontWeight: 600, color: expiringCount > 0 ? 'var(--amber)' : 'var(--text)', lineHeight: 1.1 }}>
-              {expiringAnim}
-            </p>
-            <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
-              within 60 days
-            </p>
+            {loading ? (
+              <>
+                <div style={{ height: 26.4, display: 'flex', alignItems: 'center' }}>
+                  <Skeleton width={36} height={24} />
+                </div>
+                <div style={{ height: 16.5, marginTop: 4, display: 'flex', alignItems: 'center' }}>
+                  <Skeleton width={72} height={11} />
+                </div>
+              </>
+            ) : (
+              <>
+                <p style={{ fontSize: 24, fontWeight: 600, color: expiringCount > 0 ? 'var(--amber)' : 'var(--text)', lineHeight: 1.1 }}>
+                  {expiringAnim}
+                </p>
+                <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
+                  within 60 days
+                </p>
+              </>
+            )}
           </div>
 
         </div>
@@ -433,31 +505,33 @@ export default function DashboardPage() {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
 
           {/* ── Left: Rent Collection ──────────────────────────────────────── */}
-          <div style={{ ...cardStyle, padding: 20 }}>
+          <motion.div layout transition={{ duration: 0.3, ease: 'easeOut' }} style={{ ...cardStyle, padding: 20 }}>
             <SectionHeading>Rent Collection — {monthLabel}</SectionHeading>
 
             {/* Month stats */}
             <div style={{ display: 'flex', gap: 24, marginBottom: 14 }}>
               <div>
                 <p style={{ fontSize: 10, color: 'var(--text-mute)', marginBottom: 3, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Total Due</p>
-                <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>
-                  £{monthTotal.toLocaleString('en-GB')}
-                </p>
+                {loading
+                  ? <span style={{ height: 22.5, display: 'flex', alignItems: 'center' }}><Skeleton width={56} height={15} /></span>
+                  : <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>£{monthTotal.toLocaleString('en-GB')}</p>}
               </div>
               <div>
                 <p style={{ fontSize: 10, color: 'var(--text-mute)', marginBottom: 3, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Collected</p>
-                <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--mint)' }}>
-                  £{monthCollected.toLocaleString('en-GB')}
-                </p>
+                {loading
+                  ? <span style={{ height: 22.5, display: 'flex', alignItems: 'center' }}><Skeleton width={56} height={15} /></span>
+                  : <p style={{ fontSize: 15, fontWeight: 600, color: 'var(--mint)' }}>£{monthCollected.toLocaleString('en-GB')}</p>}
               </div>
               <div>
                 <p style={{ fontSize: 10, color: 'var(--text-mute)', marginBottom: 3, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Outstanding</p>
-                <p style={{ fontSize: 15, fontWeight: 600, color: outstanding > 0 ? 'var(--rose)' : 'var(--text-dim)' }}>
-                  £{outstanding.toLocaleString('en-GB')}
-                </p>
+                {loading
+                  ? <span style={{ height: 22.5, display: 'flex', alignItems: 'center' }}><Skeleton width={56} height={15} /></span>
+                  : <p style={{ fontSize: 15, fontWeight: 600, color: outstanding > 0 ? 'var(--rose)' : 'var(--text-dim)' }}>£{outstanding.toLocaleString('en-GB')}</p>}
               </div>
               <p style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-mute)', alignSelf: 'flex-end', paddingBottom: 2 }}>
-                {collectedPct}%
+                {loading
+                  ? <Skeleton width={26} height={11} style={{ margin: '2.75px 0' }} />
+                  : `${collectedPct}%`}
               </p>
             </div>
 
@@ -482,7 +556,9 @@ export default function DashboardPage() {
                 { label: 'Age', align: 'right' },
               ]} />
               <motion.tbody variants={stagger} initial="hidden" animate="visible">
-                {overdueCharges.length === 0
+                {loading
+                  ? <SkeletonRows cols={5} />
+                  : overdueCharges.length === 0
                   ? <EmptyRow cols={5} message="No overdue payments" />
                   : overdueCharges.map(charge => {
                     const daysOld = Math.abs(daysUntil(charge.due_date))
@@ -519,13 +595,13 @@ export default function DashboardPage() {
                 }
               </motion.tbody>
             </table>
-          </div>
+          </motion.div>
 
           {/* ── Right: Compliance + Renewals ──────────────────────────────── */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
             {/* Compliance alerts */}
-            <div style={{ ...cardStyle, padding: 20 }}>
+            <motion.div layout transition={{ duration: 0.3, ease: 'easeOut' }} style={{ ...cardStyle, padding: 20 }}>
               <SectionHeading>Compliance Alerts</SectionHeading>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <TableHead cols={[
@@ -535,8 +611,10 @@ export default function DashboardPage() {
                   { label: 'Status', align: 'right' },
                 ]} />
                 <motion.tbody variants={stagger} initial="hidden" animate="visible">
-                  {certs.length === 0
-                    ? <EmptyRow cols={4} message={loading ? 'Loading…' : 'All certificates are valid'} />
+                  {loading
+                    ? <SkeletonRows cols={4} />
+                    : certs.length === 0
+                    ? <EmptyRow cols={4} message="All certificates are valid" />
                     : certs.map(cert => {
                       const expired = cert.status === 'expired'
                       const days    = cert.expiry_date ? daysUntil(cert.expiry_date) : null
@@ -573,10 +651,10 @@ export default function DashboardPage() {
                   }
                 </motion.tbody>
               </table>
-            </div>
+            </motion.div>
 
             {/* Upcoming renewals */}
-            <div style={{ ...cardStyle, padding: 20 }}>
+            <motion.div layout transition={{ duration: 0.3, ease: 'easeOut' }} style={{ ...cardStyle, padding: 20 }}>
               <SectionHeading>Upcoming Renewals</SectionHeading>
               <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <TableHead cols={[
@@ -586,8 +664,10 @@ export default function DashboardPage() {
                   { label: 'Status', align: 'right' },
                 ]} />
                 <motion.tbody variants={stagger} initial="hidden" animate="visible">
-                  {renewals.length === 0
-                    ? <EmptyRow cols={4} message={loading ? 'Loading…' : 'No upcoming renewals'} />
+                  {loading
+                    ? <SkeletonRows cols={4} />
+                    : renewals.length === 0
+                    ? <EmptyRow cols={4} message="No upcoming renewals" />
                     : renewals.map(t => {
                       const days = t.end_date ? daysUntil(t.end_date) : null
                       const periodic = t.status === 'periodic'
@@ -629,7 +709,7 @@ export default function DashboardPage() {
                   }
                 </motion.tbody>
               </table>
-            </div>
+            </motion.div>
 
           </div>
         </div>

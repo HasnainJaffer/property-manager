@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useOrgData, type TenantRow } from '@/lib/org-data-context'
 import CrystalSelect from '@/components/ui/CrystalSelect'
 import CrystalDatePicker from '@/components/ui/CrystalDatePicker'
+import Skeleton from '@/components/ui/Skeleton'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -408,7 +409,7 @@ export default function TenantsPage() {
 
   const activeCount = tenants.filter(t => t.is_active).length
   const subtitle    = loading
-    ? 'Loading…'
+    ? <Skeleton width={150} height={12} style={{ display: 'inline-block', verticalAlign: 'text-bottom' }} />
     : `${tenants.length} tenant${tenants.length !== 1 ? 's' : ''} · ${activeCount} active`
 
   const colDivider: React.CSSProperties = {
@@ -427,9 +428,90 @@ export default function TenantsPage() {
           <motion.div variants={pageVariants} initial="hidden" animate="visible">
 
             {loading ? (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
-                <p style={{ fontSize: 12, color: 'var(--text-mute)' }}>Loading tenants…</p>
-              </div>
+              <>
+                {/* ── Desktop skeleton table — mirrors the real table's chrome ── */}
+                <div className="hidden md:block" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', boxShadow: '0 1px 0 rgba(255,255,255,0.06) inset, 0 8px 24px -8px rgba(0,0,0,0.28)' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                        <th style={thStyle}>Name</th>
+                        <th style={thStyle}>Email</th>
+                        <th style={{ ...thStyle, width: 1, paddingRight: 128 }}>Phone</th>
+                        <th style={thStyle}>Current tenancy</th>
+                        <th style={{ ...thStyle, width: 1, paddingRight: 128 }}>Right to Rent</th>
+                        <th style={{ ...thStyle, width: 1, paddingRight: 128, backgroundImage: 'none' }}>Status</th>
+                        <th style={{ ...thStyle, width: 1, backgroundImage: 'none' }} />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[0, 1, 2, 3, 4].map((r, i, arr) => (
+                        <tr key={r} style={{ borderBottom: i < arr.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                          <td style={tdBase}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <Skeleton width={30} height={30} radius={999} />
+                              <Skeleton width={[112, 92, 128, 100, 86][r]} height={12} />
+                            </div>
+                          </td>
+                          <td style={tdBase}>
+                            <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={[164, 148, 176, 136, 156][r]} height={12} />
+                            </span>
+                          </td>
+                          <td style={{ ...tdBase, paddingRight: 128 }}>
+                            <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={96} height={12} />
+                            </span>
+                          </td>
+                          <td style={tdBase}>
+                            <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={[124, 108, 92, 132, 104][r]} height={12} />
+                            </span>
+                            <span style={{ height: 15.75, marginTop: 2, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={44} height={10} />
+                            </span>
+                          </td>
+                          <td style={{ ...tdBase, paddingRight: 128 }}><Skeleton width={92} height={20} radius={999} /></td>
+                          <td style={{ ...tdBase, paddingRight: 128, backgroundImage: 'none' }}><Skeleton width={62} height={20} radius={999} /></td>
+                          <td style={{ ...tdBase, padding: '0 8px 0 4px', backgroundImage: 'none' }}>
+                            <span style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                              <Skeleton width={30} height={26} radius={7} />
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* ── Mobile skeleton cards — mirror the real card layout ── */}
+                <div className="flex md:hidden" style={{ flexDirection: 'column', gap: 10 }}>
+                  {[0, 1, 2].map(r => (
+                    <div key={r} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 14 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <Skeleton width={30} height={30} radius={999} />
+                          <div>
+                            <span style={{ height: 20.25, marginBottom: 1, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={[120, 100, 136][r]} height={13} />
+                            </span>
+                            <span style={{ height: 17.25, display: 'flex', alignItems: 'center' }}>
+                              <Skeleton width={[148, 164, 128][r]} height={11} />
+                            </span>
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                          <Skeleton width={92} height={20} radius={999} />
+                          <Skeleton width={62} height={20} radius={999} />
+                        </div>
+                      </div>
+                      <div style={{ paddingTop: 8, borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Skeleton width={132} height={11} />
+                        <Skeleton width={62} height={26} radius={7} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
             ) : tenants.length === 0 ? (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
                 <div style={{ textAlign: 'center' }}>

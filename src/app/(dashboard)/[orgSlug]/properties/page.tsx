@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useOrgData, type PropertyRow, type PropertyType } from '@/lib/org-data-context'
 import CrystalSelect from '@/components/ui/CrystalSelect'
 import CrystalDatePicker from '@/components/ui/CrystalDatePicker'
+import Skeleton from '@/components/ui/Skeleton'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -144,6 +145,62 @@ function PropertyCard({ property, onViewClick }: {
         </button>
       </div>
     </motion.div>
+  )
+}
+
+// Mirrors PropertyCard's exact layout — same paddings and line boxes — so cards
+// don't shift when real data replaces the placeholders.
+function SkeletonPropertyCard({ seed = 0 }: { seed?: number }) {
+  return (
+    <div style={{
+      background: 'var(--surface)',
+      border: '1px solid var(--border)',
+      borderRadius: 14,
+      padding: 20,
+      backdropFilter: 'blur(18px)',
+      WebkitBackdropFilter: 'blur(18px)',
+      boxShadow: '0 1px 0 rgba(255,255,255,0.06) inset, 0 8px 24px -8px rgba(0,0,0,0.28)',
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 14,
+    }}>
+      {/* Name + pills + address */}
+      <div>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+          <div style={{ height: 21, flex: 1, display: 'flex', alignItems: 'center' }}>
+            <Skeleton width={seed % 2 ? '55%' : '68%'} height={14} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+            <Skeleton width={52} height={19} radius={999} />
+            <Skeleton width={38} height={19} radius={999} />
+          </div>
+        </div>
+        <div style={{ height: 17.25, display: 'flex', alignItems: 'center' }}>
+          <Skeleton width={seed % 2 ? '76%' : '62%'} height={11} />
+        </div>
+      </div>
+
+      {/* Occupancy bar (empty track) + caption */}
+      <div>
+        <div style={{ height: 4, borderRadius: 4, background: 'var(--surface-2)' }} />
+        <div style={{ height: 15.75, marginTop: 5, display: 'flex', alignItems: 'center' }}>
+          <Skeleton width={110} height={10} />
+        </div>
+      </div>
+
+      {/* Rent + yield + details button footprint */}
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+        <div>
+          <div style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+            <Skeleton width={84} height={15} />
+          </div>
+          <div style={{ height: 16.5, marginTop: 3, display: 'flex', alignItems: 'center' }}>
+            <Skeleton width={90} height={11} />
+          </div>
+        </div>
+        <Skeleton width={76} height={30} radius={7} />
+      </div>
+    </div>
   )
 }
 
@@ -1071,7 +1128,7 @@ export default function PropertiesPage() {
   const totalUnits = properties.reduce((s, p) => s + p.units.length, 0)
   const voidUnits  = properties.reduce((s, p) => s + p.units.filter(u => u.status === 'vacant').length, 0)
   const subtitle   = loading
-    ? 'Loading…'
+    ? <Skeleton width={200} height={12} style={{ display: 'inline-block', verticalAlign: 'text-bottom' }} />
     : `${properties.length} propert${properties.length !== 1 ? 'ies' : 'y'} · ${totalUnits} unit${totalUnits !== 1 ? 's' : ''} · ${voidUnits} void`
 
   return (
@@ -1083,8 +1140,20 @@ export default function PropertiesPage() {
       >
         <PageWrapper>
           {loading ? (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 300 }}>
-              <p style={{ fontSize: 12, color: 'var(--text-mute)' }}>Loading properties…</p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16 }}>
+              {[0, 1, 2].map(i => <SkeletonPropertyCard key={i} seed={i} />)}
+
+              {/* Dashed add card — real chrome, visible immediately */}
+              <div style={{
+                border: '1.5px dashed var(--border-2)', borderRadius: 14, minHeight: 180,
+                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                gap: 8, background: 'transparent', color: 'var(--text-mute)',
+              }}>
+                <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--surface-2)', border: '1px solid var(--border-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <IconBuilding size={17} strokeWidth={1.6} />
+                </div>
+                <span style={{ fontSize: 12.5, fontWeight: 500 }}>Add property</span>
+              </div>
             </div>
           ) : (
             <motion.div

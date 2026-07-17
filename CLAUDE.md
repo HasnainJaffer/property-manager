@@ -335,12 +335,55 @@ const org = invite.organisations as unknown as { name: string } | null  // ✅
 | Auth pages — real lockup SVG logo inside card, replaces placeholder | ✅ |
 | Favicon — app.letroflow.com root layout (`src/app/layout.tsx`) | ✅ |
 | Landing page — stats grid responsive layouts + mockup sidebar refinements | ✅ |
+| Signup — duplicate email detection (clear error instead of fake confirm) | ✅ |
+| Skeleton loaders — all pages, mirrored to real layouts (`Skeleton.tsx` + shimmer CSS) | ✅ |
+| Topbar cleanup — search bar + notification bell removed, hamburger now mobile-only | ✅ |
+| Signup — rate limiting (Upstash Redis) | 🔜 |
 | Remaining mobile page layouts (Properties, Team, Dashboard) | 🔜 |
 | Stripe billing integration | 🔜 |
 
 ---
 
+## Next Steps (priority order)
+
+1. **Signup rate limiting** — move `signUp()` server-side to `/api/auth/signup`, then add Upstash sliding-window limit (5/IP/hour). Full plan already written in "Signup — rate limiting" section below. Ask before installing `@upstash/redis` / `@upstash/ratelimit`.
+2. **Remaining mobile layouts** — Properties, Team, and Dashboard pages still need dedicated mobile layouts (`flex md:hidden` card variants, like Tenants/Tenancies already have). Their new skeleton states should get matching mobile variants at the same time.
+3. **Stripe billing** — Checkout → webhook → Edge Function → update `organisations.plan`. Schema is ready; start with the webhook route and a test-mode product.
+4. **Lint cleanup (low priority)** — `npm run lint` currently reports ~75 pre-existing `react-hooks` errors (`set-state-in-effect`, `static-components` — components defined inside render). None are from the skeleton work. Fix opportunistically when touching those files.
+5. **(Optional, user-decided)** Theme toggle → Settings "Appearance" card — attempted 17 Jul 2026 and **reverted** at user request after a dev-server hot-reload crash (stale `.next` cache, not a code fault). Don't redo unless the user asks; if retried, stop the dev server, delete `.next`, restart after the change.
+
+---
+
 ## Patterns & Notes (keep updated each session)
+
+### Signup — duplicate email detection
+
+Supabase's `signUp()` does **not** return an error when the email is already registered (deliberate — prevents email enumeration). Instead it returns `{ user: null, session: null }` with `error: null`. The identities-array check (`identities?.length === 0`) does **not** work because Supabase returns `user: null`, not a user object with empty identities.
+
+**Correct detection (in `src/app/(auth)/signup/page.tsx`):**
+```typescript
+if (!data.user && !data.session) {
+  setError('An account with this email already exists. Please sign in instead.')
+  setLoading(false)
+  return
+}
+```
+This is safe because a genuine new signup (awaiting email confirmation) always returns a `user` object — only the duplicate email case returns `{ user: null, session: null }`.
+
+### Signup — rate limiting (next session)
+
+Rate limiting for the `/api/auth/signup` route is planned but not yet implemented. The signup currently calls `supabase.auth.signUp()` directly client-side — to add rate limiting it needs to be moved server-side first.
+
+**Planned approach:**
+1. Create `src/app/api/auth/signup/route.ts` — moves `signUp()` call server-side, inspects request IP, enforces limit
+2. Install `@upstash/redis` and `@upstash/ratelimit` (confirm before adding)
+3. Limit: **5 attempts per IP per hour** via sliding window
+4. Add `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` to Vercel env vars (free tier at upstash.com — 10k requests/day)
+5. Update signup page to `fetch('/api/auth/signup')` instead of calling Supabase directly
+
+### Skeleton loaders
+
+While `loading` is true, every page renders its real chrome (headers, tabs, kanban columns) with `<Skeleton>` grey shimmer bars (`src/components/ui/Skeleton.tsx`, `.crystal-skeleton` in `globals.css`) sized to the exact final line boxes so nothing shifts on load — KPI cards stay fixed-size; only the dashboard's three bottom modules grow (via `motion.div layout`) to fit rows. Skeleton widths must be deterministic (no `Math.random()` — SSR mismatch).
 
 ### Properties — unit/property model (implemented)
 
