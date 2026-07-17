@@ -65,8 +65,8 @@ function SignupForm() {
       return
     }
 
-    // Supabase returns no error but an empty identities array when the email is already registered
-    if (data.user && data.user.identities?.length === 0) {
+    // Supabase returns { user: null, session: null } with no error when the email is already registered
+    if (!data.user && !data.session) {
       setError('An account with this email already exists. Please sign in instead.')
       setLoading(false)
       return
