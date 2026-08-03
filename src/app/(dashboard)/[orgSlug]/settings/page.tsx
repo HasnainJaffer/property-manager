@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { IconCheck, IconAlertTriangle, IconX } from '@tabler/icons-react'
+import { IconCheck, IconAlertTriangle, IconX, IconDeviceFloppy } from '@tabler/icons-react'
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import { useOrgData } from '@/lib/org-data-context'
@@ -304,6 +304,7 @@ export default function SettingsPage() {
       title="Settings"
       subtitle="Manage your organisation details and subscription"
       action={{ label: saving ? 'Saving…' : 'Save Changes', onClick: handleSave }}
+      hideActionOnMobile
     >
       <PageWrapper>
         <div style={{ maxWidth: 620, display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -367,31 +368,13 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {/* Footer: feedback + save */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--border)' }}>
-              <div style={{ fontSize: 12, minHeight: 20 }}>
+            {/* Save feedback — only takes up space when there's something to show */}
+            {(saved || saveError) && (
+              <div style={{ marginTop: 16, fontSize: 12 }}>
                 {saved     && <span style={{ color: 'var(--mint)' }}>Changes saved successfully.</span>}
                 {saveError && <span style={{ color: 'var(--rose)' }}>{saveError}</span>}
               </div>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={saving || loading}
-                style={{
-                  padding: '8px 18px', borderRadius: 8, fontSize: 13, fontWeight: 500,
-                  background: 'linear-gradient(180deg, var(--indigo), var(--indigo-2))',
-                  boxShadow: '0 4px 16px var(--glow-i)',
-                  color: '#fff', border: 'none',
-                  cursor: saving || loading ? 'not-allowed' : 'pointer',
-                  opacity: saving || loading ? 0.6 : 1,
-                  transition: 'opacity .15s',
-                }}
-                onMouseEnter={e => { if (!saving && !loading) e.currentTarget.style.opacity = '0.85' }}
-                onMouseLeave={e => { e.currentTarget.style.opacity = saving || loading ? '0.6' : '1' }}
-              >
-                {saving ? 'Saving…' : 'Save Changes'}
-              </button>
-            </div>
+            )}
           </motion.div>
 
           {/* ── Subscription ──────────────────────────────────────────── */}
@@ -491,7 +474,36 @@ export default function SettingsPage() {
           </motion.div>
 
         </div>
+
+        {/* Mobile-only spacer so the fixed "Save Changes" bar never overlaps the last card */}
+        <div className="flex md:hidden" style={{ height: 72 }} />
       </PageWrapper>
+
+      {/* Mobile-only fixed "Save Changes" bar, replaces the top-right action button on mobile */}
+      <div
+        className="flex md:hidden"
+        style={{
+          position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 40,
+          padding: '12px 16px calc(12px + env(safe-area-inset-bottom))',
+          background: 'linear-gradient(180deg, transparent, var(--bg) 40%)',
+        }}
+      >
+        <button
+          type="button"
+          onClick={handleSave}
+          style={{
+            width: '100%', height: 46, borderRadius: 10,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+            background: 'linear-gradient(180deg, var(--indigo), var(--indigo-2))',
+            boxShadow: '0 4px 16px var(--glow-i)',
+            color: '#fff', fontSize: 14, fontWeight: 600,
+            border: 'none', cursor: 'pointer',
+          }}
+        >
+          <IconDeviceFloppy size={16} strokeWidth={1.9} />
+          {saving ? 'Saving…' : 'Save Changes'}
+        </button>
+      </div>
 
       <AnimatePresence>
         {showDeleteModal && (

@@ -17,9 +17,10 @@ interface AppShellProps {
   title: string
   subtitle: React.ReactNode
   action?: AppShellAction
+  hideActionOnMobile?: boolean
 }
 
-export default function AppShell({ children, title, subtitle, action }: AppShellProps) {
+export default function AppShell({ children, title, subtitle, action, hideActionOnMobile }: AppShellProps) {
   const { orgSlug, orgName, orgTypeLabel, currentUser, charges, certs } = useOrgData()
   const pathname = usePathname()
   const params   = useParams()
@@ -102,6 +103,7 @@ export default function AppShell({ children, title, subtitle, action }: AppShell
               title={title}
               subtitle={subtitle}
               action={action}
+              hideActionOnMobile={hideActionOnMobile}
               onMenuOpen={() => setMobileMenuOpen(true)}
             />
             <div style={{ padding: '0 16px 48px' }} className="md:px-7">

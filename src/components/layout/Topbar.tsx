@@ -13,9 +13,10 @@ interface TopbarProps {
   subtitle: React.ReactNode
   action?: TopbarAction
   onMenuOpen?: () => void
+  hideActionOnMobile?: boolean
 }
 
-export default function Topbar({ title, subtitle, action, onMenuOpen }: TopbarProps) {
+export default function Topbar({ title, subtitle, action, onMenuOpen, hideActionOnMobile }: TopbarProps) {
   const [isDark, setIsDark] = useState(true)
 
   useEffect(() => {
@@ -99,7 +100,7 @@ export default function Topbar({ title, subtitle, action, onMenuOpen }: TopbarPr
               type="button"
               onClick={action.onClick}
               style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                alignItems: 'center', justifyContent: 'center', gap: 6,
                 height: 34, borderRadius: 8,
                 background: 'linear-gradient(180deg, var(--indigo), var(--indigo-2))',
                 boxShadow: '0 4px 16px var(--glow-i)',
@@ -107,7 +108,7 @@ export default function Topbar({ title, subtitle, action, onMenuOpen }: TopbarPr
                 border: 'none', cursor: 'pointer', flexShrink: 0,
                 transition: 'opacity .15s',
               }}
-              className="w-[34px] md:w-auto md:px-[14px]"
+              className={hideActionOnMobile ? 'hidden md:flex md:px-[14px]' : 'flex w-[34px] md:w-auto md:px-[14px]'}
               onMouseEnter={e => (e.currentTarget.style.opacity = '0.88')}
               onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
             >

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { IconAlertTriangle, IconX, IconEye } from '@tabler/icons-react'
+import { IconAlertTriangle, IconX, IconEye, IconPlus } from '@tabler/icons-react'
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import { createClient } from '@/lib/supabase/client'
@@ -478,7 +478,7 @@ export default function CompliancePage() {
 
   return (
     <>
-      <AppShell title="Compliance" subtitle={subtitle} action={{ label: 'Add Certificate', onClick: () => setShowModal(true) }}>
+      <AppShell title="Compliance" subtitle={subtitle} action={{ label: 'Add Certificate', onClick: () => setShowModal(true) }} hideActionOnMobile>
         <PageWrapper>
 
           {/* ── Alert banner ─────────────────────────────────────────────── */}
@@ -687,8 +687,37 @@ export default function CompliancePage() {
               </motion.div>
             </>
           )}
+
+          {/* Mobile-only spacer so the fixed "+ Add Certificate" bar never overlaps the last row */}
+          <div className="flex md:hidden" style={{ height: 72 }} />
         </PageWrapper>
       </AppShell>
+
+      {/* Mobile-only fixed "+ Add Certificate" bar, replaces the top-right action button on mobile */}
+      <div
+        className="flex md:hidden"
+        style={{
+          position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 40,
+          padding: '12px 16px calc(12px + env(safe-area-inset-bottom))',
+          background: 'linear-gradient(180deg, transparent, var(--bg) 40%)',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setShowModal(true)}
+          style={{
+            width: '100%', height: 46, borderRadius: 10,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+            background: 'linear-gradient(180deg, var(--indigo), var(--indigo-2))',
+            boxShadow: '0 4px 16px var(--glow-i)',
+            color: '#fff', fontSize: 14, fontWeight: 600,
+            border: 'none', cursor: 'pointer',
+          }}
+        >
+          <IconPlus size={16} strokeWidth={2.2} />
+          Add Certificate
+        </button>
+      </div>
 
       <AnimatePresence>
         {showModal && orgId && (

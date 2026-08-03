@@ -496,7 +496,7 @@ function PropertyDetailModal({ property, isOwner, orgId, propertyTypes, onClose,
           {/* ── Edit form ── */}
           {editing && (
             <form id="property-edit-form" onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 10 }}>
                 <ModalField label="Property name" required>
                   <input
                     required
@@ -522,7 +522,7 @@ function PropertyDetailModal({ property, isOwner, orgId, propertyTypes, onClose,
                   onChange={e => setEdit('address_line1', e.target.value)}
                 />
               </ModalField>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 10 }}>
                 <ModalField label="City" required>
                   <input
                     required
@@ -544,7 +544,7 @@ function PropertyDetailModal({ property, isOwner, orgId, propertyTypes, onClose,
               <p style={{ fontSize: 10, fontWeight: 500, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--text-mute)' }}>
                 Financial details — optional
               </p>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 10 }}>
                 <ModalField label="Purchase price">
                   <PrefixInput prefix="£">
                     <input type="number" min="0" step="1000" className="crystal-input" style={{ paddingLeft: 22 }}
@@ -596,7 +596,7 @@ function PropertyDetailModal({ property, isOwner, orgId, propertyTypes, onClose,
 
               {/* Financial overview */}
               {(property.purchase_price || property.current_valuation || property.mortgage_monthly || monthlyRent > 0 || netYield || property.purchase_date) && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                <div className="grid grid-cols-1 md:grid-cols-3" style={{ gap: 8 }}>
                   {property.purchase_price && (
                     <DetailStat label="Purchase price" value={`£${property.purchase_price.toLocaleString('en-GB')}`} />
                   )}
@@ -653,7 +653,7 @@ function PropertyDetailModal({ property, isOwner, orgId, propertyTypes, onClose,
                         onSubmit={handleSaveUnit}
                         style={{ padding: '10px 12px', borderRadius: 9, background: 'var(--surface-2)', border: '1px solid var(--indigo)', display: 'flex', flexDirection: 'column', gap: 10 }}
                       >
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                        <div className="grid grid-cols-1 md:grid-cols-3" style={{ gap: 8 }}>
                           <ModalField label="Unit ref" required>
                             <input
                               required
@@ -802,7 +802,7 @@ function PropertyDetailModal({ property, isOwner, orgId, propertyTypes, onClose,
                   style={{ overflow: 'hidden' }}
                 >
                   <div style={{ paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+                    <div className="grid grid-cols-1 md:grid-cols-3" style={{ gap: 8 }}>
                       <ModalField label="Unit ref" required>
                         <input
                           required
@@ -991,7 +991,7 @@ function AddPropertyModal({ orgId, propertyTypes, onClose, onAdded }: {
 
         <form onSubmit={handleSubmit} style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* Property name + type */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 10 }}>
             <ModalField label="Property name" required>
               <input
                 required
@@ -1022,7 +1022,7 @@ function AddPropertyModal({ orgId, propertyTypes, onClose, onAdded }: {
             />
           </ModalField>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 10 }}>
             <ModalField label="City" required>
               <input
                 required
@@ -1048,7 +1048,7 @@ function AddPropertyModal({ orgId, propertyTypes, onClose, onAdded }: {
             Financial details — optional
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+          <div className="grid grid-cols-1 md:grid-cols-3" style={{ gap: 10 }}>
             <ModalField label="Purchase price">
               <PrefixInput prefix="£">
                 <input
@@ -1137,16 +1137,18 @@ export default function PropertiesPage() {
         title="Properties"
         subtitle={subtitle}
         action={{ label: 'Add Property', onClick: () => setShowModal(true) }}
+        hideActionOnMobile
       >
         <PageWrapper>
           {loading ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16 }}>
+            <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 16 }}>
               {[0, 1, 2].map(i => <SkeletonPropertyCard key={i} seed={i} />)}
 
-              {/* Dashed add card — real chrome, visible immediately */}
-              <div style={{
+              {/* Dashed add card — real chrome, visible immediately. Desktop only —
+                  mobile gets the fixed "+ Add Property" bar at the bottom instead. */}
+              <div className="hidden md:flex" style={{
                 border: '1.5px dashed var(--border-2)', borderRadius: 14, minHeight: 180,
-                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                 gap: 8, background: 'transparent', color: 'var(--text-mute)',
               }}>
                 <div style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--surface-2)', border: '1px solid var(--border-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1160,7 +1162,8 @@ export default function PropertiesPage() {
               variants={grid}
               initial="hidden"
               animate="visible"
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16 }}
+              className="grid grid-cols-1 md:grid-cols-2"
+              style={{ gap: 16 }}
             >
               {properties.map(p => (
                 <PropertyCard
@@ -1170,13 +1173,14 @@ export default function PropertiesPage() {
                 />
               ))}
 
-              {/* Dashed add card */}
+              {/* Dashed add card — desktop only, see note above */}
               <motion.button
                 variants={card}
                 onClick={() => setShowModal(true)}
+                className="hidden md:flex"
                 style={{
                   border: '1.5px dashed var(--border-2)', borderRadius: 14, minHeight: 180,
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                  flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                   gap: 8, background: 'transparent', color: 'var(--text-mute)', cursor: 'pointer',
                   transition: 'border-color .15s, color .15s',
                 }}
@@ -1190,8 +1194,37 @@ export default function PropertiesPage() {
               </motion.button>
             </motion.div>
           )}
+
+          {/* Mobile-only spacer so the fixed "+ Add Property" bar never overlaps the last card */}
+          <div className="flex md:hidden" style={{ height: 72 }} />
         </PageWrapper>
       </AppShell>
+
+      {/* Mobile-only fixed "+ Add Property" bar, replaces the top-right action + dashed card on mobile */}
+      <div
+        className="flex md:hidden"
+        style={{
+          position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 40,
+          padding: '12px 16px calc(12px + env(safe-area-inset-bottom))',
+          background: 'linear-gradient(180deg, transparent, var(--bg) 40%)',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setShowModal(true)}
+          style={{
+            width: '100%', height: 46, borderRadius: 10,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+            background: 'linear-gradient(180deg, var(--indigo), var(--indigo-2))',
+            boxShadow: '0 4px 16px var(--glow-i)',
+            color: '#fff', fontSize: 14, fontWeight: 600,
+            border: 'none', cursor: 'pointer',
+          }}
+        >
+          <IconPlus size={16} strokeWidth={2.2} />
+          Add Property
+        </button>
+      </div>
 
       <AnimatePresence>
         {showModal && orgId && (

@@ -42,7 +42,7 @@ Path alias: `@/` → `src/`. Never use relative `../../` imports.
 
 Multi-tenant UK **buy-to-let property management SaaS**. Think "Xero for property management." One account → many organisations, each fully isolated via RLS. Target user: landlord / property manager (not tenants).
 
-Deployed at: **https://property-manager-orpin.vercel.app** (Vercel, `master` branch)
+Deployed at: **https://app.letroflow.com** (Vercel, `master` branch)
 
 Two domains (both on the same Vercel project, same `master` branch):
 - **`letroflow.com`** — marketing landing page (`src/app/landing/`), routed via middleware hostname check
@@ -340,14 +340,18 @@ const org = invite.organisations as unknown as { name: string } | null  // ✅
 | Topbar cleanup — search bar + notification bell removed, hamburger now mobile-only | ✅ |
 | Signup — rate limiting (Upstash Redis, server-side route) | ✅ |
 | Login — rate limiting (Upstash Redis, shared instance) | ✅ |
-| Remaining mobile page layouts (Properties, Team, Dashboard) | 🔜 |
+| Dashboard — mobile layout (stacked KPIs, card lists for the 3 tables) | ✅ |
+| Properties — mobile layout (1-col card grid, 1-col modal forms, fixed bottom "+ Add Property" bar) | ✅ |
+| Mobile fixed bottom action bar — all 8 pages with a topbar action (Tenants, Tenancies, Properties, Compliance, Rent Ledger, Maintenance, Team, Settings) | ✅ |
+| Settings — removed duplicate in-card "Save Changes" button (topbar/mobile-bar action is now the only save trigger) | ✅ |
+| Team — mobile card-list layout for the member table (action bar done above; table→card conversion still pending) | 🔜 |
 | Stripe billing integration | 🔜 |
 
 ---
 
 ## Next Steps (priority order)
 
-1. **Remaining mobile layouts** — Properties, Team, and Dashboard pages still need dedicated mobile layouts (`flex md:hidden` card variants, like Tenants/Tenancies already have). Their new skeleton states should get matching mobile variants at the same time.
+1. **Remaining mobile layouts** — Team's member table still needs a dedicated mobile card-list layout (`flex md:hidden` card variant, like Tenants/Tenancies/Dashboard/Properties already have). Its skeleton loading state should get a matching mobile variant at the same time.
 2. **Stripe billing** — Checkout → webhook → Edge Function → update `organisations.plan`. Schema is ready; start with the webhook route and a test-mode product.
 3. **Lint cleanup (low priority)** — `npm run lint` currently reports ~75 pre-existing `react-hooks` errors (`set-state-in-effect`, `static-components` — components defined inside render). None are from the skeleton work. Fix opportunistically when touching those files.
 4. **(Optional, user-decided)** Theme toggle → Settings "Appearance" card — attempted 17 Jul 2026 and **reverted** at user request after a dev-server hot-reload crash (stale `.next` cache, not a code fault). Don't redo unless the user asks; if retried, stop the dev server, delete `.next`, restart after the change.
@@ -390,6 +394,47 @@ While `loading` is true, every page renders its real chrome (headers, tabs, kanb
 - Each unit row in the detail modal has three states: **view / edit (inline form) / remove-confirm**. All mutations call `refreshProperties()`.
 - `OrgDataContext` `PropertyUnit` type includes `unit_type_id` and `unit_types: { label: string } | null`. `PropertyRow` includes `property_type_id`. The `refreshProperties` query fetches these.
 - Any properties created before this fix (with the old broken unit-per-card flow) may have orphaned `units` rows — clean up manually in Supabase if needed.
+
+### Mobile primary action — fixed bottom bar (all pages with a topbar action)
+
+Every page that passes an `action` prop to `AppShell` (Tenants, Tenancies, Properties, Compliance, Rent Ledger, Maintenance, Team, Settings) now also passes `hideActionOnMobile`, and renders its own full-width fixed CTA bar pinned to the bottom of the screen on mobile instead:
+
+```tsx
+<AppShell title="X" subtitle={subtitle} action={{ label: 'Add X', onClick: () => setShowModal(true) }} hideActionOnMobile>
+  <PageWrapper>
+    {/* ...page content... */}
+    <div className="flex md:hidden" style={{ height: 72 }} />  {/* spacer so the fixed bar never overlaps the last row/card */}
+  </PageWrapper>
+</AppShell>
+
+<div className="flex md:hidden" style={{
+  position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 40,
+  padding: '12px 16px calc(12px + env(safe-area-inset-bottom))',
+  background: 'linear-gradient(180deg, transparent, var(--bg) 40%)',
+}}>
+  <button onClick={() => setShowModal(true)} style={{
+    width: '100%', height: 46, borderRadius: 10,
+    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+    background: 'linear-gradient(180deg, var(--indigo), var(--indigo-2))',
+    boxShadow: '0 4px 16px var(--glow-i)', color: '#fff', fontSize: 14, fontWeight: 600,
+    border: 'none', cursor: 'pointer',
+  }}>
+    <IconPlus size={16} strokeWidth={2.2} />
+    Add X
+  </button>
+</div>
+```
+
+- `hideActionOnMobile` (`Topbar.tsx`/`AppShell.tsx`) switches the topbar action button's className to `hidden md:flex` instead of the default `w-[34px] md:w-auto` icon-only mobile treatment.
+- **Bug hit once, worth remembering:** the action button's inline `style` object must never include `display` — inline styles always beat classes in the CSS cascade, so an inline `display: 'flex'` silently defeats a `hidden` class (button shrinks instead of disappearing). Let Tailwind's `flex`/`hidden` utilities own `display` entirely; keep only non-conflicting properties (`alignItems`, `gap`, etc.) inline.
+- The fixed bar sits at `zIndex: 40` — well below `MobileDrawer`'s overlay (`200`/`201`), so the drawer always renders on top.
+- `position: fixed` inside `AppShell` positions correctly against the viewport (not clipped by `AppShell`'s `overflow: hidden` root) because no ancestor uses `transform`/`filter`/`contain`, so none of them create a new containing block.
+- Settings uses `IconDeviceFloppy` instead of `IconPlus` (it's a save action, not an add action) and calls `handleSave` directly instead of opening a modal.
+- Properties additionally hides its in-grid dashed "Add property" placeholder card on mobile (`hidden md:flex`) since the fixed bar replaces it there; desktop keeps the dashed card as before.
+
+### Rent Ledger — mobile overflow fix
+
+The month-navigation row (`rent/page.tsx`) packed prev/next buttons + month label + a `repeat(3, 1fr)` KPI grid (`flex: 1`) into a single unwrapped flex row with no mobile handling — on a phone that left almost no width for 3 KPI cards, so they rendered off-screen. Fixed by building `prevBtn`/`nextBtn`/`monthSpan`/`kpiCards` as local JSX fragments once, then rendering two layouts: `hidden md:flex` (original single-row desktop layout) and `flex md:hidden` (nav row on its own line, KPI cards stacked `grid-cols-1` below). The bar chart above it was already `hidden md:block` (desktop-only) and wasn't part of the bug. The two `AddChargeModal`/`RecordPaymentModal` form grids also got the standard `grid-cols-1 md:grid-cols-2` mobile treatment while in there.
 
 ### EditButton hover-expand pattern (Tenancies page)
 

@@ -164,6 +164,43 @@ function SkeletonRows({ cols, rows = 2 }: { cols: number; rows?: number }) {
   )
 }
 
+function MobileRowCard({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10, padding: 12 }}>
+      {children}
+    </div>
+  )
+}
+
+function MobileEmpty({ message }: { message: string }) {
+  return (
+    <p style={{ padding: '20px 0', textAlign: 'center', fontSize: 12, color: 'var(--text-mute)' }}>
+      {message}
+    </p>
+  )
+}
+
+// Mirrors SkeletonRows' sizing/rhythm but as stacked cards for the mobile layout.
+function MobileSkeletonCards({ rows = 2 }: { rows?: number }) {
+  const widths = ['62%', '48%', '70%', '40%']
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {Array.from({ length: rows }).map((_, r) => (
+        <div key={r} style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 10, padding: 12 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+            <Skeleton width={widths[r % widths.length]} height={12} />
+            <Skeleton width={40} height={18} radius={999} />
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <Skeleton width={widths[(r + 1) % widths.length]} height={10} />
+            <Skeleton width={50} height={10} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function DashboardPage() {
@@ -393,7 +430,7 @@ export default function DashboardPage() {
         </AnimatePresence>
 
         {/* ── KPI cards ────────────────────────────────────────────────────── */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12, marginBottom: 20 }}>
+        <div className="grid grid-cols-1 md:grid-cols-4" style={{ gap: 12, marginBottom: 20 }}>
 
           {/* Monthly Rent Roll */}
           <div style={{ ...cardStyle, padding: '16px 20px' }}>
@@ -502,7 +539,7 @@ export default function DashboardPage() {
         </div>
 
         {/* ── Two-column lower section ─────────────────────────────────────── */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+        <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 16 }}>
 
           {/* ── Left: Rent Collection ──────────────────────────────────────── */}
           <motion.div layout transition={{ duration: 0.3, ease: 'easeOut' }} style={{ ...cardStyle, padding: 20 }}>
@@ -547,7 +584,9 @@ export default function DashboardPage() {
 
             {/* Overdue table */}
             <SectionHeading>Overdue Payments</SectionHeading>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+
+            {/* ── Desktop table ─────────────────────────────────────────────── */}
+            <table className="hidden md:table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <TableHead cols={[
                 { label: 'Tenant' },
                 { label: 'Property / Unit' },
@@ -595,6 +634,45 @@ export default function DashboardPage() {
                 }
               </motion.tbody>
             </table>
+
+            {/* ── Mobile cards ──────────────────────────────────────────────── */}
+            <div className="flex md:hidden" style={{ flexDirection: 'column', gap: 8 }}>
+              {loading ? (
+                <MobileSkeletonCards />
+              ) : overdueCharges.length === 0 ? (
+                <MobileEmpty message="No overdue payments" />
+              ) : (
+                <motion.div variants={stagger} initial="hidden" animate="visible" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {overdueCharges.map(charge => {
+                    const daysOld = Math.abs(daysUntil(charge.due_date))
+                    return (
+                      <motion.div key={charge.id} variants={item}>
+                        <MobileRowCard>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+                            <p style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)' }}>{overdueLeadName(charge)}</p>
+                            <span className="crystal-pill arrears" style={{ fontSize: 10 }}>{daysOld}d</span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                            <p style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                              {charge.tenancies?.units?.properties?.name ?? '—'}
+                              {charge.tenancies?.units?.unit_ref && (
+                                <span style={{ opacity: 0.6 }}> · {charge.tenancies.units.unit_ref}</span>
+                              )}
+                            </p>
+                            <div style={{ textAlign: 'right' }}>
+                              <p style={{ fontSize: 13, fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--text)' }}>
+                                £{charge.amount.toLocaleString('en-GB')}
+                              </p>
+                              <p style={{ fontSize: 10, color: 'var(--text-mute)' }}>{fmtDate(charge.due_date)}</p>
+                            </div>
+                          </div>
+                        </MobileRowCard>
+                      </motion.div>
+                    )
+                  })}
+                </motion.div>
+              )}
+            </div>
           </motion.div>
 
           {/* ── Right: Compliance + Renewals ──────────────────────────────── */}
@@ -603,7 +681,9 @@ export default function DashboardPage() {
             {/* Compliance alerts */}
             <motion.div layout transition={{ duration: 0.3, ease: 'easeOut' }} style={{ ...cardStyle, padding: 20 }}>
               <SectionHeading>Compliance Alerts</SectionHeading>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+
+              {/* ── Desktop table ─────────────────────────────────────────────── */}
+              <table className="hidden md:table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <TableHead cols={[
                   { label: 'Certificate' },
                   { label: 'Property' },
@@ -651,12 +731,54 @@ export default function DashboardPage() {
                   }
                 </motion.tbody>
               </table>
+
+              {/* ── Mobile cards ──────────────────────────────────────────────── */}
+              <div className="flex md:hidden" style={{ flexDirection: 'column', gap: 8 }}>
+                {loading ? (
+                  <MobileSkeletonCards />
+                ) : certs.length === 0 ? (
+                  <MobileEmpty message="All certificates are valid" />
+                ) : (
+                  <motion.div variants={stagger} initial="hidden" animate="visible" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {certs.map(cert => {
+                      const expired = cert.status === 'expired'
+                      const days    = cert.expiry_date ? daysUntil(cert.expiry_date) : null
+                      return (
+                        <motion.div key={cert.id} variants={item}>
+                          <MobileRowCard>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                              <div>
+                                <p style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)' }}>{certTypeLabel(cert.certificate_type)}</p>
+                                <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>{cert.properties?.name ?? '—'}</p>
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                  <span style={{
+                                    width: 7, height: 7, borderRadius: '50%', flexShrink: 0,
+                                    background: expired ? 'var(--rose)' : 'var(--amber)',
+                                  }} />
+                                  <span className={`crystal-pill ${expired ? 'arrears' : 'warn'}`} style={{ fontSize: 10 }}>
+                                    {expired ? 'Expired' : days !== null ? `${days}d left` : 'Expiring'}
+                                  </span>
+                                </span>
+                                <p style={{ fontSize: 10, color: 'var(--text-mute)' }}>{cert.expiry_date ? fmtDate(cert.expiry_date) : '—'}</p>
+                              </div>
+                            </div>
+                          </MobileRowCard>
+                        </motion.div>
+                      )
+                    })}
+                  </motion.div>
+                )}
+              </div>
             </motion.div>
 
             {/* Upcoming renewals */}
             <motion.div layout transition={{ duration: 0.3, ease: 'easeOut' }} style={{ ...cardStyle, padding: 20 }}>
               <SectionHeading>Upcoming Renewals</SectionHeading>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+
+              {/* ── Desktop table ─────────────────────────────────────────────── */}
+              <table className="hidden md:table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <TableHead cols={[
                   { label: 'Tenant' },
                   { label: 'Unit' },
@@ -709,6 +831,49 @@ export default function DashboardPage() {
                   }
                 </motion.tbody>
               </table>
+
+              {/* ── Mobile cards ──────────────────────────────────────────────── */}
+              <div className="flex md:hidden" style={{ flexDirection: 'column', gap: 8 }}>
+                {loading ? (
+                  <MobileSkeletonCards />
+                ) : renewals.length === 0 ? (
+                  <MobileEmpty message="No upcoming renewals" />
+                ) : (
+                  <motion.div variants={stagger} initial="hidden" animate="visible" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {renewals.map(t => {
+                      const days = t.end_date ? daysUntil(t.end_date) : null
+                      const periodic = t.status === 'periodic'
+                      return (
+                        <motion.div key={t.id} variants={item}>
+                          <MobileRowCard>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                              <div>
+                                <p style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text)' }}>{renewalLeadName(t)}</p>
+                                <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>
+                                  {t.units?.properties?.name ?? '—'}
+                                  {t.units?.unit_ref && <span style={{ opacity: 0.6 }}> · {t.units.unit_ref}</span>}
+                                </p>
+                              </div>
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
+                                {periodic ? (
+                                  <span className="crystal-pill" style={{ fontSize: 10, color: 'var(--indigo)', borderColor: 'rgba(129,140,248,.3)', background: 'rgba(129,140,248,.1)' }}>
+                                    Periodic
+                                  </span>
+                                ) : days !== null && days <= 30 ? (
+                                  <span className="crystal-pill arrears" style={{ fontSize: 10 }}>{days}d left</span>
+                                ) : (
+                                  <span className="crystal-pill warn" style={{ fontSize: 10 }}>{days}d left</span>
+                                )}
+                                <p style={{ fontSize: 10, color: 'var(--text-mute)' }}>{t.end_date ? fmtDate(t.end_date) : '—'}</p>
+                              </div>
+                            </div>
+                          </MobileRowCard>
+                        </motion.div>
+                      )
+                    })}
+                  </motion.div>
+                )}
+              </div>
             </motion.div>
 
           </div>

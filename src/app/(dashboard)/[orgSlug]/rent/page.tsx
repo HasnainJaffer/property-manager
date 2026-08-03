@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react'
+import { IconChevronLeft, IconChevronRight, IconX, IconPlus } from '@tabler/icons-react'
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import { createClient } from '@/lib/supabase/client'
@@ -398,7 +398,7 @@ function AddChargeModal({ orgId, tenancies, onClose, onAdded }: {
             />
           </ModalField>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 10 }}>
             <ModalField label="Type" required>
               <CrystalSelect value={form.charge_type} onChange={v => set('charge_type', v)} options={CHARGE_TYPE_OPTIONS} />
             </ModalField>
@@ -566,7 +566,7 @@ function RecordPaymentModal({ orgId, tenancies, onClose, onRecorded }: {
             />
           </ModalField>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div className="grid grid-cols-1 md:grid-cols-2" style={{ gap: 10 }}>
             <ModalField label="Amount" required>
               <div style={{ position: 'relative' }}>
                 <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 12, color: 'var(--text-mute)', pointerEvents: 'none' }}>£</span>
@@ -689,7 +689,7 @@ export default function RentPage() {
 
   return (
     <>
-      <AppShell title="Rent Ledger" subtitle={subtitle} action={{ label: 'Record Payment', onClick: () => setShowModal(true) }}>
+      <AppShell title="Rent Ledger" subtitle={subtitle} action={{ label: 'Record Payment', onClick: () => setShowModal(true) }} hideActionOnMobile>
         <PageWrapper>
           <motion.div variants={pageVariants} initial="hidden" animate="visible">
 
@@ -706,67 +706,95 @@ export default function RentPage() {
           </div>
 
           {/* ── Month navigation + KPI cards ─────────────────────────── */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-            {/* Prev */}
-            <button
-              onClick={() => setMonthOffset(o => o - 1)}
-              style={{
-                width: 30, height: 30, borderRadius: 8, flexShrink: 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'var(--surface)', border: '1px solid var(--border)',
-                color: 'var(--text-dim)', cursor: 'pointer', transition: 'color .15s',
-              }}
-              onMouseEnter={e => e.currentTarget.style.color = 'var(--text)'}
-              onMouseLeave={e => e.currentTarget.style.color = 'var(--text-dim)'}
-            >
-              <IconChevronLeft size={14} strokeWidth={2} />
-            </button>
+          {(() => {
+            const prevBtn = (
+              <button
+                onClick={() => setMonthOffset(o => o - 1)}
+                style={{
+                  width: 30, height: 30, borderRadius: 8, flexShrink: 0,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  background: 'var(--surface)', border: '1px solid var(--border)',
+                  color: 'var(--text-dim)', cursor: 'pointer', transition: 'color .15s',
+                }}
+                onMouseEnter={e => e.currentTarget.style.color = 'var(--text)'}
+                onMouseLeave={e => e.currentTarget.style.color = 'var(--text-dim)'}
+              >
+                <IconChevronLeft size={14} strokeWidth={2} />
+              </button>
+            )
+            const nextBtn = (
+              <button
+                onClick={() => setMonthOffset(o => o + 1)}
+                disabled={monthOffset >= 0}
+                style={{
+                  width: 30, height: 30, borderRadius: 8, flexShrink: 0,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  background: 'var(--surface)', border: '1px solid var(--border)',
+                  color: 'var(--text-dim)', cursor: monthOffset >= 0 ? 'not-allowed' : 'pointer',
+                  opacity: monthOffset >= 0 ? 0.3 : 1, transition: 'color .15s, opacity .15s',
+                }}
+                onMouseEnter={e => { if (monthOffset < 0) e.currentTarget.style.color = 'var(--text)' }}
+                onMouseLeave={e => e.currentTarget.style.color = 'var(--text-dim)'}
+              >
+                <IconChevronRight size={14} strokeWidth={2} />
+              </button>
+            )
+            const monthSpan = (
+              <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', minWidth: 120, textAlign: 'center' }}>
+                {monthLabel(year, month)}
+              </span>
+            )
+            const kpiCards = (
+              <>
+                <KpiCard
+                  label="Total Due"
+                  value={fmtGBP(totalDue)}
+                  sub={`${charges.length} charge${charges.length !== 1 ? 's' : ''}`}
+                  loading={loading}
+                />
+                <KpiCard
+                  label="Collected"
+                  value={fmtGBP(collected)}
+                  sub={totalDue > 0 ? `${Math.round((collected / totalDue) * 100)}% of total` : 'No charges yet'}
+                  color="var(--mint)"
+                  loading={loading}
+                />
+                <KpiCard
+                  label="Outstanding"
+                  value={fmtGBP(outstanding)}
+                  sub={overdueCount > 0 ? `${overdueCount} overdue` : 'No overdue charges'}
+                  color={outstanding > 0 ? 'var(--rose)' : 'var(--text)'}
+                  loading={loading}
+                />
+              </>
+            )
 
-            <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)', minWidth: 120, textAlign: 'center' }}>
-              {monthLabel(year, month)}
-            </span>
+            return (
+              <>
+                {/* Desktop: nav arrows + label, KPI cards inline to the right */}
+                <div className="hidden md:flex" style={{ alignItems: 'center', gap: 12, marginBottom: 16 }}>
+                  {prevBtn}
+                  {monthSpan}
+                  {nextBtn}
+                  <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginLeft: 8 }}>
+                    {kpiCards}
+                  </div>
+                </div>
 
-            {/* Next */}
-            <button
-              onClick={() => setMonthOffset(o => o + 1)}
-              disabled={monthOffset >= 0}
-              style={{
-                width: 30, height: 30, borderRadius: 8, flexShrink: 0,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'var(--surface)', border: '1px solid var(--border)',
-                color: 'var(--text-dim)', cursor: monthOffset >= 0 ? 'not-allowed' : 'pointer',
-                opacity: monthOffset >= 0 ? 0.3 : 1, transition: 'color .15s, opacity .15s',
-              }}
-              onMouseEnter={e => { if (monthOffset < 0) e.currentTarget.style.color = 'var(--text)' }}
-              onMouseLeave={e => e.currentTarget.style.color = 'var(--text-dim)'}
-            >
-              <IconChevronRight size={14} strokeWidth={2} />
-            </button>
-
-            {/* KPI cards inline */}
-            <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginLeft: 8 }}>
-              <KpiCard
-                label="Total Due"
-                value={fmtGBP(totalDue)}
-                sub={`${charges.length} charge${charges.length !== 1 ? 's' : ''}`}
-                loading={loading}
-              />
-              <KpiCard
-                label="Collected"
-                value={fmtGBP(collected)}
-                sub={totalDue > 0 ? `${Math.round((collected / totalDue) * 100)}% of total` : undefined}
-                color="var(--mint)"
-                loading={loading}
-              />
-              <KpiCard
-                label="Outstanding"
-                value={fmtGBP(outstanding)}
-                sub={overdueCount > 0 ? `${overdueCount} overdue` : 'No overdue charges'}
-                color={outstanding > 0 ? 'var(--rose)' : 'var(--text)'}
-                loading={loading}
-              />
-            </div>
-          </div>
+                {/* Mobile: nav arrows + label on their own row, KPI cards stacked below */}
+                <div className="flex md:hidden" style={{ flexDirection: 'column', gap: 12, marginBottom: 16 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+                    {prevBtn}
+                    {monthSpan}
+                    {nextBtn}
+                  </div>
+                  <div className="grid grid-cols-1" style={{ gap: 12 }}>
+                    {kpiCards}
+                  </div>
+                </div>
+              </>
+            )
+          })()}
 
           {/* ── Charges header row ───────────────────────────────────── */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
@@ -997,8 +1025,37 @@ export default function RentPage() {
           )}
 
           </motion.div>
+
+          {/* Mobile-only spacer so the fixed "+ Record Payment" bar never overlaps the last row */}
+          <div className="flex md:hidden" style={{ height: 72 }} />
         </PageWrapper>
       </AppShell>
+
+      {/* Mobile-only fixed "+ Record Payment" bar, replaces the top-right action button on mobile */}
+      <div
+        className="flex md:hidden"
+        style={{
+          position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 40,
+          padding: '12px 16px calc(12px + env(safe-area-inset-bottom))',
+          background: 'linear-gradient(180deg, transparent, var(--bg) 40%)',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setShowModal(true)}
+          style={{
+            width: '100%', height: 46, borderRadius: 10,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+            background: 'linear-gradient(180deg, var(--indigo), var(--indigo-2))',
+            boxShadow: '0 4px 16px var(--glow-i)',
+            color: '#fff', fontSize: 14, fontWeight: 600,
+            border: 'none', cursor: 'pointer',
+          }}
+        >
+          <IconPlus size={16} strokeWidth={2.2} />
+          Record Payment
+        </button>
+      </div>
 
       <AnimatePresence>
         {showModal && orgId && activeTenancies.length > 0 && (
