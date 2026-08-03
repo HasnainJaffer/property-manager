@@ -338,7 +338,8 @@ const org = invite.organisations as unknown as { name: string } | null  // ✅
 | Signup — duplicate email detection (clear error instead of fake confirm) | ✅ |
 | Skeleton loaders — all pages, mirrored to real layouts (`Skeleton.tsx` + shimmer CSS) | ✅ |
 | Topbar cleanup — search bar + notification bell removed, hamburger now mobile-only | ✅ |
-| Signup — rate limiting (Upstash Redis) | 🔜 |
+| Signup — rate limiting (Upstash Redis, server-side route) | ✅ |
+| Login — rate limiting (Upstash Redis, shared instance) | ✅ |
 | Remaining mobile page layouts (Properties, Team, Dashboard) | 🔜 |
 | Stripe billing integration | 🔜 |
 
@@ -346,11 +347,10 @@ const org = invite.organisations as unknown as { name: string } | null  // ✅
 
 ## Next Steps (priority order)
 
-1. **Signup rate limiting** — move `signUp()` server-side to `/api/auth/signup`, then add Upstash sliding-window limit (5/IP/hour). Full plan already written in "Signup — rate limiting" section below. Ask before installing `@upstash/redis` / `@upstash/ratelimit`.
-2. **Remaining mobile layouts** — Properties, Team, and Dashboard pages still need dedicated mobile layouts (`flex md:hidden` card variants, like Tenants/Tenancies already have). Their new skeleton states should get matching mobile variants at the same time.
-3. **Stripe billing** — Checkout → webhook → Edge Function → update `organisations.plan`. Schema is ready; start with the webhook route and a test-mode product.
-4. **Lint cleanup (low priority)** — `npm run lint` currently reports ~75 pre-existing `react-hooks` errors (`set-state-in-effect`, `static-components` — components defined inside render). None are from the skeleton work. Fix opportunistically when touching those files.
-5. **(Optional, user-decided)** Theme toggle → Settings "Appearance" card — attempted 17 Jul 2026 and **reverted** at user request after a dev-server hot-reload crash (stale `.next` cache, not a code fault). Don't redo unless the user asks; if retried, stop the dev server, delete `.next`, restart after the change.
+1. **Remaining mobile layouts** — Properties, Team, and Dashboard pages still need dedicated mobile layouts (`flex md:hidden` card variants, like Tenants/Tenancies already have). Their new skeleton states should get matching mobile variants at the same time.
+2. **Stripe billing** — Checkout → webhook → Edge Function → update `organisations.plan`. Schema is ready; start with the webhook route and a test-mode product.
+3. **Lint cleanup (low priority)** — `npm run lint` currently reports ~75 pre-existing `react-hooks` errors (`set-state-in-effect`, `static-components` — components defined inside render). None are from the skeleton work. Fix opportunistically when touching those files.
+4. **(Optional, user-decided)** Theme toggle → Settings "Appearance" card — attempted 17 Jul 2026 and **reverted** at user request after a dev-server hot-reload crash (stale `.next` cache, not a code fault). Don't redo unless the user asks; if retried, stop the dev server, delete `.next`, restart after the change.
 
 ---
 
@@ -370,16 +370,13 @@ if (!data.user && !data.session) {
 ```
 This is safe because a genuine new signup (awaiting email confirmation) always returns a `user` object — only the duplicate email case returns `{ user: null, session: null }`.
 
-### Signup — rate limiting (next session)
+### Auth rate limiting (Upstash — signup + login)
 
-Rate limiting for the `/api/auth/signup` route is planned but not yet implemented. The signup currently calls `supabase.auth.signUp()` directly client-side — to add rate limiting it needs to be moved server-side first.
+`src/lib/rate-limit.ts` holds a shared Upstash Redis client plus two named limiters (`checkSignupRateLimit`, `checkLoginRateLimit`) and a `getClientIp()` helper (reads `x-forwarded-for`, falls back to `x-real-ip`). Both fail **open** (allow the request, `console.warn`) if `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` aren't set — safe for local dev without an Upstash instance, but means production silently has no rate limiting until those env vars are set on Vercel.
 
-**Planned approach:**
-1. Create `src/app/api/auth/signup/route.ts` — moves `signUp()` call server-side, inspects request IP, enforces limit
-2. Install `@upstash/redis` and `@upstash/ratelimit` (confirm before adding)
-3. Limit: **5 attempts per IP per hour** via sliding window
-4. Add `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` to Vercel env vars (free tier at upstash.com — 10k requests/day)
-5. Update signup page to `fetch('/api/auth/signup')` instead of calling Supabase directly
+- **Signup** — `src/app/api/auth/signup/route.ts`. `signUp()` moved server-side (was client-side in `signup/page.tsx`) so the IP can be checked before calling Supabase. Limit: **5/IP/hour**. Signup page now `fetch()`s this route instead of calling `supabase.auth.signUp()` directly — safe to do here (unlike login) since there's no cookie-timing-sensitive redirect; the page reads `hasSession` from the JSON response and calls `router.push` + `router.refresh()` itself.
+- **Login** — rate-limit check added directly inside the existing `src/app/api/auth/login/route.ts` handler, before `signInWithPassword`. Limit: **10/IP/15min** (tighter window — brute-forcing passwords is the real risk). Returns the same `303` redirect-with-`?error=` pattern as other login failures — does **not** touch the native-form-POST mechanism (still required, see Auth & Multi-Tenancy section above).
+- Both return the appropriate status (`429` JSON for signup, `303` redirect with a friendly `?error=` message for login) when the limit is hit.
 
 ### Skeleton loaders
 

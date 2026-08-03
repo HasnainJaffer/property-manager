@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { type CookieOptions } from '@supabase/ssr'
 import { NextRequest, NextResponse } from 'next/server'
+import { checkLoginRateLimit, getClientIp } from '@/lib/rate-limit'
 
 export async function POST(request: NextRequest) {
   const formData = await request.formData()
@@ -10,6 +11,14 @@ export async function POST(request: NextRequest) {
 
   // Only honour ?next if it's an explicit non-dashboard path (e.g. invite redirect)
   const hasExplicitNext = typeof next === 'string' && next.startsWith('/') && next !== '/dashboard'
+
+  const { success: withinLimit } = await checkLoginRateLimit(getClientIp(request))
+  if (!withinLimit) {
+    const errorUrl = new URL('/login', request.url)
+    errorUrl.searchParams.set('error', 'Too many login attempts. Please try again in 15 minutes.')
+    if (hasExplicitNext) errorUrl.searchParams.set('next', next!)
+    return NextResponse.redirect(errorUrl, { status: 303 })
+  }
 
   const pendingCookies: Array<{ name: string; value: string; options: CookieOptions }> = []
 

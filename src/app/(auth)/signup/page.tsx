@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { IconEye, IconEyeOff, IconMailCheck } from '@tabler/icons-react'
-import { createClient } from '@/lib/supabase/client'
 
 // ─── Shared sub-components ────────────────────────────────────────────────────
 
@@ -49,30 +48,20 @@ function SignupForm() {
     setLoading(true)
     setError(null)
 
-    const supabase = createClient()
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { first_name: firstName, last_name: lastName },
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
-      },
+    const res = await fetch('/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, firstName, lastName, next }),
     })
+    const data = await res.json()
 
-    if (error) {
-      setError(error.message)
+    if (!res.ok) {
+      setError(data.error ?? 'Something went wrong. Please try again.')
       setLoading(false)
       return
     }
 
-    // Supabase returns { user: null, session: null } with no error when the email is already registered
-    if (!data.user && !data.session) {
-      setError('An account with this email already exists. Please sign in instead.')
-      setLoading(false)
-      return
-    }
-
-    if (data.session) {
+    if (data.hasSession) {
       router.push(next)
       router.refresh()
       return
