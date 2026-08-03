@@ -345,6 +345,8 @@ const org = invite.organisations as unknown as { name: string } | null  // ✅
 | Mobile fixed bottom action bar — all 8 pages with a topbar action (Tenants, Tenancies, Properties, Compliance, Rent Ledger, Maintenance, Team, Settings) | ✅ |
 | Settings — removed duplicate in-card "Save Changes" button (topbar/mobile-bar action is now the only save trigger) | ✅ |
 | Team — mobile card-list layout for the member table (action bar done above; table→card conversion still pending) | 🔜 |
+| Rent Ledger — mobile overflow fix (month-nav + KPI row now stacks; modal grids collapse to 1-col) | ✅ |
+| Rent Ledger — Collected KPI always shows sub-text, consistent with Total Due / Outstanding | ✅ |
 | Stripe billing integration | 🔜 |
 
 ---
