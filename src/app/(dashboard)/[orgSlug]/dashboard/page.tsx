@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { IconAlertTriangle } from '@tabler/icons-react'
@@ -8,42 +8,7 @@ import Link from 'next/link'
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import Skeleton from '@/components/ui/Skeleton'
-import { createClient } from '@/lib/supabase/client'
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-interface OverdueChargeRow {
-  id: string
-  amount: number
-  paid_amount: number
-  due_date: string
-  tenancies: {
-    tenancy_tenants: Array<{
-      is_lead: boolean
-      tenants: { first_name: string; last_name: string } | null
-    }>
-    units: { unit_ref: string; properties: { name: string } | null } | null
-  } | null
-}
-
-interface CertRow {
-  id: string
-  certificate_type: string
-  expiry_date: string | null
-  status: string
-  properties: { name: string } | null
-}
-
-interface RenewalRow {
-  id: string
-  status: string
-  end_date: string | null
-  units: { unit_ref: string; properties: { name: string } | null } | null
-  tenancy_tenants: Array<{
-    is_lead: boolean
-    tenants: { first_name: string; last_name: string } | null
-  }>
-}
+import { useOrgData, type ChargeRow, type TenancyRow } from '@/lib/org-data-context'
 
 // ─── Hooks & Helpers ──────────────────────────────────────────────────────────
 
@@ -85,13 +50,13 @@ function certTypeLabel(type: string): string {
   return map[type] ?? type
 }
 
-function overdueLeadName(row: OverdueChargeRow): string {
+function overdueLeadName(row: ChargeRow): string {
   if (!row.tenancies) return '—'
   const lead = row.tenancies.tenancy_tenants.find(t => t.is_lead) ?? row.tenancies.tenancy_tenants[0]
   return lead?.tenants ? `${lead.tenants.first_name} ${lead.tenants.last_name}` : '—'
 }
 
-function renewalLeadName(row: RenewalRow): string {
+function renewalLeadName(row: TenancyRow): string {
   const lead = row.tenancy_tenants.find(t => t.is_lead) ?? row.tenancy_tenants[0]
   return lead?.tenants ? `${lead.tenants.first_name} ${lead.tenants.last_name}` : '—'
 }
@@ -207,168 +172,59 @@ export default function DashboardPage() {
   const params = useParams()
   const orgSlug = typeof params?.orgSlug === 'string' ? params.orgSlug : ''
 
-  const [loading, setLoading]             = useState(true)
-  const [monthTotal, setMonthTotal]       = useState(0)
-  const [monthCollected, setMonthCollected] = useState(0)
-  const [arrears, setArrears]             = useState(0)
-  const [arrearsCount, setArrearsCount]   = useState(0)
-  const [voidCount, setVoidCount]         = useState(0)
-  const [totalUnits, setTotalUnits]       = useState(0)
-  const [expiringCount, setExpiringCount] = useState(0)
-  const [activeCount, setActiveCount]     = useState(0)
-  const [certs, setCerts]                 = useState<CertRow[]>([])
-  const [renewals, setRenewals]           = useState<RenewalRow[]>([])
-  const [overdueCharges, setOverdueCharges] = useState<OverdueChargeRow[]>([])
-  const [monthLabel, setMonthLabel]       = useState('')
+  const { properties, tenancies, charges, certs, loading } = useOrgData()
 
-  const load = useCallback(async () => {
-    if (!orgSlug) return
-    setLoading(true)
-    const supabase = createClient()
+  const now       = new Date()
+  const monthLabel = now.toLocaleString('en-GB', { month: 'long', year: 'numeric' })
+  const todayStr  = now.toISOString().split('T')[0]
+  const yr        = now.getFullYear()
+  const mo        = now.getMonth() + 1
+  const firstDay  = `${yr}-${String(mo).padStart(2, '0')}-01`
+  const lastDay   = `${yr}-${String(mo).padStart(2, '0')}-${String(new Date(yr, mo, 0).getDate()).padStart(2, '0')}`
+  const in90Str   = new Date(now.getTime() + 90 * 864e5).toISOString().split('T')[0]
 
-    const { data: org } = await supabase
-      .from('organisations')
-      .select('id')
-      .eq('slug', orgSlug)
-      .single()
+  // Month financials — rent charges only, due this month, excluding cancelled
+  // (cached `charges` already excludes waived)
+  const monthCharges  = charges.filter(c => c.charge_type === 'rent' && c.status !== 'cancelled' && c.due_date >= firstDay && c.due_date <= lastDay)
+  const monthTotal     = monthCharges.reduce((s, c) => s + c.amount, 0)
+  const monthCollected = monthCharges.reduce((s, c) => s + c.paid_amount, 0)
+  const outstanding     = monthTotal - monthCollected
+  const collectedPct    = monthTotal > 0 ? Math.round((monthCollected / monthTotal) * 100) : 0
 
-    if (!org) { setLoading(false); return }
+  // Arrears — every overdue charge of any type, not just rent (this is a
+  // broader "money owed" figure, deliberately not scoped like Rent Collection below)
+  const allOverdue     = charges.filter(c => c.status === 'overdue')
+  const arrears         = allOverdue.reduce((s, c) => s + (c.amount - c.paid_amount), 0)
+  const overdueTenancyIds = new Set(allOverdue.map(c => c.tenancies?.id).filter((id): id is string => !!id))
+  const arrearsCount    = overdueTenancyIds.size
 
-    const now = new Date()
-    setMonthLabel(now.toLocaleString('en-GB', { month: 'long', year: 'numeric' }))
+  // Overdue Payments table lives inside the Rent Collection card, so it stays
+  // scoped to rent charges to match the Total Due/Collected/Outstanding stats above it
+  const overdueRentCharges = allOverdue.filter(c => c.charge_type === 'rent').slice(0, 5)
 
-    const todayStr  = now.toISOString().split('T')[0]
-    const yr        = now.getFullYear()
-    const mo        = now.getMonth() + 1
-    const firstDay  = `${yr}-${String(mo).padStart(2, '0')}-01`
-    const lastDay   = `${yr}-${String(mo).padStart(2, '0')}-${String(new Date(yr, mo, 0).getDate()).padStart(2, '0')}`
-    const in60Str   = new Date(now.getTime() + 60 * 864e5).toISOString().split('T')[0]
-    const in90Str   = new Date(now.getTime() + 90 * 864e5).toISOString().split('T')[0]
+  // Units
+  const allUnits  = properties.flatMap(p => p.units)
+  const voidCount  = allUnits.filter(u => u.status === 'vacant').length
+  const totalUnits = allUnits.length
 
-    const [
-      monthChargesRes,
-      overdueChargesRes,
-      voidUnitsRes,
-      totalUnitsRes,
-      expiringRes,
-      activeRes,
-      certsRes,
-      renewalsRes,
-    ] = await Promise.all([
-      supabase
-        .from('charges')
-        .select('amount, paid_amount, status')
-        .eq('org_id', org.id)
-        .gte('due_date', firstDay)
-        .lte('due_date', lastDay)
-        .neq('status', 'waived'),
+  // Tenancies — one "expiring soon" definition shared by the KPI and the table
+  // below: periodic tenancies (rolling, always worth reviewing) plus active
+  // ones ending within 90 days.
+  const upcomingRenewals = tenancies
+    .filter(t => t.status === 'periodic' || (t.status === 'active' && t.end_date && t.end_date >= todayStr && t.end_date <= in90Str))
+    .sort((a, b) => {
+      if (!a.end_date) return 1
+      if (!b.end_date) return -1
+      return new Date(a.end_date).getTime() - new Date(b.end_date).getTime()
+    })
+  const expiringCount = upcomingRenewals.length
+  const renewals       = upcomingRenewals.slice(0, 5)
+  const activeCount    = tenancies.filter(t => ['active', 'periodic', 'in_notice'].includes(t.status)).length
 
-      supabase
-        .from('charges')
-        .select(`
-          id, amount, paid_amount, due_date,
-          tenancies (
-            tenancy_tenants ( is_lead, tenants ( first_name, last_name ) ),
-            units ( unit_ref, properties ( name ) )
-          )
-        `)
-        .eq('org_id', org.id)
-        .eq('status', 'overdue')
-        .order('due_date', { ascending: true })
-        .limit(5),
-
-      supabase
-        .from('units')
-        .select('id', { count: 'exact', head: true })
-        .eq('org_id', org.id)
-        .eq('status', 'vacant')
-        .eq('is_active', true),
-
-      supabase
-        .from('units')
-        .select('id', { count: 'exact', head: true })
-        .eq('org_id', org.id)
-        .eq('is_active', true),
-
-      supabase
-        .from('tenancies')
-        .select('id', { count: 'exact', head: true })
-        .eq('org_id', org.id)
-        .eq('status', 'active')
-        .not('end_date', 'is', null)
-        .gte('end_date', todayStr)
-        .lte('end_date', in60Str),
-
-      supabase
-        .from('tenancies')
-        .select('id', { count: 'exact', head: true })
-        .eq('org_id', org.id)
-        .in('status', ['active', 'periodic', 'in_notice']),
-
-      supabase
-        .from('certificates')
-        .select('id, certificate_type, expiry_date, status, properties ( name )')
-        .eq('org_id', org.id)
-        .in('status', ['expired', 'expiring_soon'])
-        .order('expiry_date', { ascending: true })
-        .limit(5),
-
-      supabase
-        .from('tenancies')
-        .select(`
-          id, status, end_date,
-          units ( unit_ref, properties ( name ) ),
-          tenancy_tenants ( is_lead, tenants ( first_name, last_name ) )
-        `)
-        .eq('org_id', org.id)
-        .in('status', ['active', 'periodic'])
-        .limit(20),
-    ])
-
-    // Month financials
-    const mCharges = monthChargesRes.data ?? []
-    setMonthTotal(mCharges.reduce((s, c) => s + c.amount, 0))
-    setMonthCollected(mCharges.reduce((s, c) => s + c.paid_amount, 0))
-
-    // Arrears
-    const oCharges = (overdueChargesRes.data ?? []) as unknown as OverdueChargeRow[]
-    setArrears(oCharges.reduce((s, c) => s + (c.amount - c.paid_amount), 0))
-    setArrearsCount(oCharges.length)
-    setOverdueCharges(oCharges)
-
-    // Units
-    setVoidCount(voidUnitsRes.count ?? 0)
-    setTotalUnits(totalUnitsRes.count ?? 0)
-
-    // Tenancies
-    setExpiringCount(expiringRes.count ?? 0)
-    setActiveCount(activeRes.count ?? 0)
-
-    // Compliance
-    setCerts((certsRes.data ?? []) as unknown as CertRow[])
-
-    // Renewals — filter active (expiring ≤90d) + all periodic, sort by end_date
-    const allRenewals = (renewalsRes.data ?? []) as unknown as RenewalRow[]
-    const filtered = allRenewals
-      .filter(t => t.status === 'periodic' || (t.end_date && daysUntil(t.end_date) <= 90))
-      .sort((a, b) => {
-        if (!a.end_date) return 1
-        if (!b.end_date) return -1
-        return new Date(a.end_date).getTime() - new Date(b.end_date).getTime()
-      })
-      .slice(0, 5)
-    setRenewals(filtered)
-
-    setLoading(false)
-  }, [orgSlug])
-
-  useEffect(() => { load() }, [load])
-
-  // Derived
-  const outstanding    = monthTotal - monthCollected
-  const collectedPct   = monthTotal > 0 ? Math.round((monthCollected / monthTotal) * 100) : 0
-  const expiredCount   = certs.filter(c => c.status === 'expired').length
-  const hasAlert       = expiredCount > 0 || certs.some(c => c.status === 'expiring_soon')
+  // Compliance — soonest-expiring first (cached `certs` is already ordered that way)
+  const alertCerts  = certs.filter(c => c.status === 'expired' || c.status === 'expiring_soon').slice(0, 5)
+  const expiredCount = certs.filter(c => c.status === 'expired').length
+  const hasAlert      = expiredCount > 0 || certs.some(c => c.status === 'expiring_soon')
 
   // Animated KPI values
   const rentRollAnim   = useCountUp(monthTotal)
@@ -478,7 +334,7 @@ export default function DashboardPage() {
                   £{arrearsAnim.toLocaleString('en-GB')}
                 </p>
                 <p style={{ fontSize: 11, color: arrears > 0 ? 'var(--rose)' : 'var(--text-dim)', marginTop: 4, opacity: arrears > 0 ? 0.8 : 1 }}>
-                  {arrearsCount > 0 ? `${arrearsCount} tenant${arrearsCount !== 1 ? 's' : ''} overdue` : 'All payments up to date'}
+                  {arrearsCount > 0 ? `${arrearsCount} tenanc${arrearsCount !== 1 ? 'ies' : 'y'} overdue` : 'All payments up to date'}
                 </p>
               </>
             )}
@@ -530,7 +386,7 @@ export default function DashboardPage() {
                   {expiringAnim}
                 </p>
                 <p style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 4 }}>
-                  within 60 days
+                  within 90 days
                 </p>
               </>
             )}
@@ -597,9 +453,9 @@ export default function DashboardPage() {
               <motion.tbody variants={stagger} initial="hidden" animate="visible">
                 {loading
                   ? <SkeletonRows cols={5} />
-                  : overdueCharges.length === 0
+                  : overdueRentCharges.length === 0
                   ? <EmptyRow cols={5} message="No overdue payments" />
-                  : overdueCharges.map(charge => {
+                  : overdueRentCharges.map(charge => {
                     const daysOld = Math.abs(daysUntil(charge.due_date))
                     return (
                       <motion.tr
@@ -639,11 +495,11 @@ export default function DashboardPage() {
             <div className="flex md:hidden" style={{ flexDirection: 'column', gap: 8 }}>
               {loading ? (
                 <MobileSkeletonCards />
-              ) : overdueCharges.length === 0 ? (
+              ) : overdueRentCharges.length === 0 ? (
                 <MobileEmpty message="No overdue payments" />
               ) : (
                 <motion.div variants={stagger} initial="hidden" animate="visible" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {overdueCharges.map(charge => {
+                  {overdueRentCharges.map(charge => {
                     const daysOld = Math.abs(daysUntil(charge.due_date))
                     return (
                       <motion.div key={charge.id} variants={item}>
@@ -693,9 +549,9 @@ export default function DashboardPage() {
                 <motion.tbody variants={stagger} initial="hidden" animate="visible">
                   {loading
                     ? <SkeletonRows cols={4} />
-                    : certs.length === 0
+                    : alertCerts.length === 0
                     ? <EmptyRow cols={4} message="All certificates are valid" />
-                    : certs.map(cert => {
+                    : alertCerts.map(cert => {
                       const expired = cert.status === 'expired'
                       const days    = cert.expiry_date ? daysUntil(cert.expiry_date) : null
                       return (
@@ -736,11 +592,11 @@ export default function DashboardPage() {
               <div className="flex md:hidden" style={{ flexDirection: 'column', gap: 8 }}>
                 {loading ? (
                   <MobileSkeletonCards />
-                ) : certs.length === 0 ? (
+                ) : alertCerts.length === 0 ? (
                   <MobileEmpty message="All certificates are valid" />
                 ) : (
                   <motion.div variants={stagger} initial="hidden" animate="visible" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {certs.map(cert => {
+                    {alertCerts.map(cert => {
                       const expired = cert.status === 'expired'
                       const days    = cert.expiry_date ? daysUntil(cert.expiry_date) : null
                       return (
