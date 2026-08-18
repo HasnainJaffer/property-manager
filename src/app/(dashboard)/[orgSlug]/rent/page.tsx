@@ -1,11 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { IconChevronLeft, IconChevronRight, IconX, IconPlus } from '@tabler/icons-react'
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import { createClient } from '@/lib/supabase/client'
+import { friendlyError } from '@/lib/format-error'
 import { useOrgData, type ChargeRow } from '@/lib/org-data-context'
 import CrystalSelect from '@/components/ui/CrystalSelect'
 import CrystalDatePicker from '@/components/ui/CrystalDatePicker'
@@ -72,6 +73,44 @@ function propertyUnit(charge: ChargeRow): string {
   if (!charge.tenancies?.units) return '—'
   const { unit_ref, properties } = charge.tenancies.units
   return properties ? `${properties.name} · ${unit_ref}` : unit_ref
+}
+
+interface OutstandingCharge {
+  id: string
+  amount: number
+  paid_amount: number
+  due_date: string
+  created_at: string
+  charge_type: string
+  description: string | null
+}
+
+interface Allocation {
+  charge: OutstandingCharge
+  allocate: number
+  resultingBalance: number
+}
+
+// Oldest-first allocation: due_date, then created_at as tiebreaker so same-day
+// charges settle in the order they were added rather than in undefined DB order.
+function computeAllocations(charges: OutstandingCharge[], paymentAmount: number): { allocations: Allocation[]; unallocated: number } {
+  let remaining = paymentAmount
+  const allocations: Allocation[] = []
+
+  for (const charge of charges) {
+    if (remaining <= 0) break
+    const balance = charge.amount - charge.paid_amount
+    if (balance <= 0) continue
+    const allocate = Math.min(remaining, balance)
+    allocations.push({ charge, allocate, resultingBalance: balance - allocate })
+    remaining -= allocate
+  }
+
+  return { allocations, unallocated: Math.max(remaining, 0) }
+}
+
+function chargeTypeLabel(type: string): string {
+  return CHARGE_TYPE_OPTIONS.find(o => o.value === type)?.label ?? type
 }
 
 function buildMonthSummaries(rows: { due_date: string; amount: number; paid_amount: number }[]): MonthSummary[] {
@@ -349,7 +388,7 @@ function AddChargeModal({ orgId, tenancies, onClose, onAdded }: {
       status:      'pending',
     })
 
-    if (err) { setError(err.message); setSaving(false); return }
+    if (err) { setError(friendlyError(err)); setSaving(false); return }
     onAdded()
   }
 
@@ -468,9 +507,46 @@ function RecordPaymentModal({ orgId, tenancies, onClose, onRecorded }: {
   const [error, setError]   = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
+  const [outstandingCharges, setOutstandingCharges] = useState<OutstandingCharge[]>([])
+  const [loadingOutstanding, setLoadingOutstanding] = useState(false)
+
   function set(k: keyof typeof form, v: string) {
     setForm(f => ({ ...f, [k]: v }))
   }
+
+  // Load the selected tenancy's outstanding charges so the allocation preview
+  // below stays in sync with what submitting will actually apply the payment to.
+  useEffect(() => {
+    if (!form.tenancy_id) return
+    let cancelled = false
+
+    const run = async () => {
+      setLoadingOutstanding(true)
+
+      const { data } = await createClient()
+        .from('charges')
+        .select('id, amount, paid_amount, due_date, created_at, charge_type, description')
+        .eq('tenancy_id', form.tenancy_id)
+        .in('status', ['pending', 'overdue', 'partial'])
+        .order('due_date', { ascending: true })
+        .order('created_at', { ascending: true })
+
+      if (cancelled) return
+
+      setOutstandingCharges((data as unknown as OutstandingCharge[]) ?? [])
+      setLoadingOutstanding(false)
+    }
+
+    run()
+    return () => { cancelled = true }
+  }, [form.tenancy_id])
+
+  const preview = useMemo(
+    () => computeAllocations(outstandingCharges, parseFloat(form.amount) || 0),
+    [outstandingCharges, form.amount]
+  )
+
+  const cannotAllocate = parseFloat(form.amount) > 0 && !loadingOutstanding && preview.unallocated > 0
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -479,6 +555,30 @@ function RecordPaymentModal({ orgId, tenancies, onClose, onRecorded }: {
 
     const supabase = createClient()
     const amount   = parseFloat(form.amount)
+
+    // Re-fetch fresh (in case another payment landed on these charges while
+    // this modal was open) and validate the whole amount can be allocated
+    // before recording anything — a payment with no charge to apply it to
+    // would otherwise be recorded but never show up against any balance.
+    const { data: outstanding } = await supabase
+      .from('charges')
+      .select('id, amount, paid_amount, due_date, created_at, charge_type, description')
+      .eq('tenancy_id', form.tenancy_id)
+      .in('status', ['pending', 'overdue', 'partial'])
+      .order('due_date', { ascending: true })
+      .order('created_at', { ascending: true })
+
+    const { allocations, unallocated } = computeAllocations((outstanding as unknown as OutstandingCharge[]) ?? [], amount)
+
+    if (unallocated > 0) {
+      setError(
+        outstanding?.length
+          ? `This exceeds the outstanding balance by ${fmtGBP(unallocated)} — reduce the amount to record this payment.`
+          : 'This tenancy has no outstanding charges to allocate a payment to.'
+      )
+      setSaving(false)
+      return
+    }
 
     const { data: payment, error: payErr } = await supabase
       .from('payments')
@@ -491,29 +591,14 @@ function RecordPaymentModal({ orgId, tenancies, onClose, onRecorded }: {
       .single()
 
     if (payErr || !payment) {
-      setError(payErr?.message ?? 'Failed to record payment')
+      setError(payErr ? friendlyError(payErr) : 'Failed to record payment. Please try again.')
       setSaving(false); return
     }
 
-    // Auto-allocate to oldest outstanding charges
-    const { data: outstanding } = await supabase
-      .from('charges')
-      .select('id, amount, paid_amount')
-      .eq('tenancy_id', form.tenancy_id)
-      .in('status', ['pending', 'overdue', 'partial'])
-      .order('due_date', { ascending: true })
-
-    if (outstanding?.length) {
-      let remaining = amount
-      for (const charge of outstanding) {
-        if (remaining <= 0) break
-        const balance  = charge.amount - charge.paid_amount
-        const allocate = Math.min(remaining, balance)
-        await supabase.from('payment_allocations').insert({
-          payment_id: payment.id, charge_id: charge.id, amount_allocated: allocate,
-        })
-        remaining -= allocate
-      }
+    for (const a of allocations) {
+      await supabase.from('payment_allocations').insert({
+        payment_id: payment.id, charge_id: a.charge.id, amount_allocated: a.allocate,
+      })
     }
 
     onRecorded()
@@ -585,6 +670,39 @@ function RecordPaymentModal({ orgId, tenancies, onClose, onRecorded }: {
             </ModalField>
           </div>
 
+          {form.tenancy_id && parseFloat(form.amount) > 0 && !loadingOutstanding && (
+            preview.allocations.length > 0 ? (
+              <div style={{
+                padding: '10px 12px', borderRadius: 8,
+                background: 'var(--surface-2)', border: '1px solid var(--border)',
+                display: 'flex', flexDirection: 'column', gap: 6,
+              }}>
+                <p style={{ fontSize: 10, fontWeight: 500, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--text-mute)' }}>
+                  This payment will apply to
+                </p>
+                {preview.allocations.map(a => (
+                  <div key={a.charge.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12 }}>
+                    <span style={{ color: 'var(--text-dim)' }}>
+                      {chargeTypeLabel(a.charge.charge_type)} · {fmtDate(a.charge.due_date)}
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text)', whiteSpace: 'nowrap' }}>
+                      {fmtGBP(a.allocate)}{a.resultingBalance > 0 ? ` of ${fmtGBP(a.charge.amount - a.charge.paid_amount)}` : ' — Paid'}
+                    </span>
+                  </div>
+                ))}
+                {preview.unallocated > 0 && (
+                  <p style={{ fontSize: 11, color: 'var(--rose)' }}>
+                    Exceeds the outstanding balance by {fmtGBP(preview.unallocated)} — reduce the amount to record this payment.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p style={{ fontSize: 11.5, color: 'var(--rose)' }}>
+                No outstanding charges for this tenancy — there&apos;s nothing to allocate this payment to.
+              </p>
+            )
+          )}
+
           <ModalField label="Method">
             <CrystalSelect
               value={form.payment_method}
@@ -613,8 +731,8 @@ function RecordPaymentModal({ orgId, tenancies, onClose, onRecorded }: {
               Cancel
             </button>
             <button
-              type="submit" disabled={saving}
-              style={{ padding: '7px 16px', borderRadius: 8, fontSize: 13, fontWeight: 500, background: 'linear-gradient(180deg, var(--indigo), var(--indigo-2))', boxShadow: '0 4px 14px var(--glow-i)', color: '#fff', border: 'none', cursor: 'pointer', opacity: saving ? 0.6 : 1, transition: 'opacity .15s' }}
+              type="submit" disabled={saving || cannotAllocate}
+              style={{ padding: '7px 16px', borderRadius: 8, fontSize: 13, fontWeight: 500, background: 'linear-gradient(180deg, var(--indigo), var(--indigo-2))', boxShadow: '0 4px 14px var(--glow-i)', color: '#fff', border: 'none', cursor: saving || cannotAllocate ? 'not-allowed' : 'pointer', opacity: saving || cannotAllocate ? 0.6 : 1, transition: 'opacity .15s' }}
             >
               {saving ? 'Recording…' : 'Record payment'}
             </button>
@@ -679,7 +797,7 @@ export default function RentPage() {
     : `${monthLabel(year, month)} · ${fmtGBP(collected)} collected of ${fmtGBP(totalDue)}`
 
   const thStyle: React.CSSProperties = {
-    padding: '0 12px 10px',
+    padding: '12px 12px 10px',
     fontSize: 10, fontWeight: 500, letterSpacing: '0.1em',
     textTransform: 'uppercase', color: 'var(--text-mute)', whiteSpace: 'nowrap',
   }
@@ -831,6 +949,7 @@ export default function RentPage() {
                     <tr style={{ borderBottom: '1px solid var(--border)' }}>
                       <th style={{ ...thStyle, textAlign: 'left' }}>Tenant</th>
                       <th style={{ ...thStyle, textAlign: 'left' }}>Property</th>
+                      <th style={{ ...thStyle, textAlign: 'left' }}>Description</th>
                       <th style={{ ...thStyle, textAlign: 'left' }}>Due</th>
                       <th style={{ ...thStyle, textAlign: 'right' }}>Amount</th>
                       <th style={{ ...thStyle, textAlign: 'right' }}>Paid</th>
@@ -849,6 +968,11 @@ export default function RentPage() {
                         <td style={tdBase}>
                           <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
                             <Skeleton width={[136, 120, 104, 144, 112][r]} height={12} />
+                          </span>
+                        </td>
+                        <td style={tdBase}>
+                          <span style={{ height: 18, display: 'flex', alignItems: 'center' }}>
+                            <Skeleton width={[100, 128, 84, 116, 96][r]} height={12} />
                           </span>
                         </td>
                         <td style={tdBase}>
@@ -939,6 +1063,7 @@ export default function RentPage() {
                     <tr style={{ borderBottom: '1px solid var(--border)' }}>
                       <th style={{ ...thStyle, textAlign: 'left' }}>Tenant</th>
                       <th style={{ ...thStyle, textAlign: 'left' }}>Property</th>
+                      <th style={{ ...thStyle, textAlign: 'left' }}>Description</th>
                       <th style={{ ...thStyle, textAlign: 'left' }}>Due</th>
                       <th style={{ ...thStyle, textAlign: 'right' }}>Amount</th>
                       <th style={{ ...thStyle, textAlign: 'right' }}>Paid</th>
@@ -961,6 +1086,9 @@ export default function RentPage() {
                           </td>
                           <td style={{ ...tdBase, color: 'var(--text-dim)' }}>
                             {propertyUnit(c)}
+                          </td>
+                          <td style={{ ...tdBase, color: 'var(--text-dim)' }}>
+                            {c.description || <span style={{ color: 'var(--text-mute)' }}>—</span>}
                           </td>
                           <td style={{ ...tdBase, fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>
                             {fmtDate(c.due_date)}
@@ -996,6 +1124,9 @@ export default function RentPage() {
                         <div>
                           <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{leadTenantName(c)}</p>
                           <p style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>{propertyUnit(c)}</p>
+                          {c.description && (
+                            <p style={{ fontSize: 11, color: 'var(--text-mute)', marginTop: 2 }}>{c.description}</p>
+                          )}
                         </div>
                         <StatusBadge status={c.status} />
                       </div>

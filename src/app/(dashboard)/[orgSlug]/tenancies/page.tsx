@@ -6,6 +6,7 @@ import { IconX, IconPlus, IconChevronDown, IconPencil } from '@tabler/icons-reac
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import { createClient } from '@/lib/supabase/client'
+import { friendlyError } from '@/lib/format-error'
 import { useOrgData, type TenancyRow } from '@/lib/org-data-context'
 import CrystalSelect from '@/components/ui/CrystalSelect'
 import CrystalDatePicker from '@/components/ui/CrystalDatePicker'
@@ -293,12 +294,12 @@ function AddTenancyModal({ orgId, onClose, onAdded }: {
       deposit_scheme:           form.deposit_scheme || null,
       deposit_registered_date:  form.deposit_registered_date || null,
     })
-    if (tErr) { setError(tErr.message); setSaving(false); return }
+    if (tErr) { setError(friendlyError(tErr)); setSaving(false); return }
 
     const { error: ttErr } = await supabase.from('tenancy_tenants').insert(
       selectedTenants.map((t, i) => ({ tenancy_id: tenancyId, tenant_id: t.id, is_lead: i === 0 }))
     )
-    if (ttErr) { setError(ttErr.message); setSaving(false); return }
+    if (ttErr) { setError(friendlyError(ttErr)); setSaving(false); return }
 
     // Mark unit as occupied
     await supabase.from('units').update({ status: 'occupied' }).eq('id', form.unit_id)
@@ -549,6 +550,7 @@ function EditTenancyModal({ tenancy, onClose, onSaved }: {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!form.rent_amount) { setSaveError('Please enter a rent amount.'); return }
     setSaving(true); setSaveError(null)
     const { error: err } = await createClient().from('tenancies').update({
       tenancy_type:            form.tenancy_type,
@@ -561,7 +563,7 @@ function EditTenancyModal({ tenancy, onClose, onSaved }: {
       deposit_scheme:          form.deposit_scheme || null,
       deposit_registered_date: form.deposit_registered_date || null,
     }).eq('id', tenancy.id)
-    if (err) { setSaveError(err.message); setSaving(false); return }
+    if (err) { setSaveError(friendlyError(err)); setSaving(false); return }
     onSaved()
   }
 
@@ -671,7 +673,7 @@ function EditTenancyModal({ tenancy, onClose, onSaved }: {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function TenanciesPage() {
-  const { tenancies, loading, refreshTenancies, refreshProperties, refreshTenants } = useOrgData()
+  const { tenancies, loading, refreshTenancies, refreshProperties, refreshTenants, refreshCharges } = useOrgData()
   const { orgId } = useOrgData()
   const [tab, setTab]               = useState<FilterTab>('all')
   const [showModal, setShowModal]   = useState(false)
@@ -688,7 +690,9 @@ export default function TenanciesPage() {
 
   async function handleAdded() {
     setShowModal(false)
-    await Promise.all([refreshTenancies(), refreshProperties(), refreshTenants()])
+    // Creating a tenancy also auto-generates its first rent charge server-side
+    // (see migration 016), so charges must be refreshed alongside tenancies.
+    await Promise.all([refreshTenancies(), refreshProperties(), refreshTenants(), refreshCharges()])
   }
 
   const colDivider: React.CSSProperties = {

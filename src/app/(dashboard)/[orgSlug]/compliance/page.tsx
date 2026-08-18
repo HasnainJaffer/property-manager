@@ -6,6 +6,7 @@ import { IconAlertTriangle, IconX, IconEye, IconPlus } from '@tabler/icons-react
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import { createClient } from '@/lib/supabase/client'
+import { friendlyError } from '@/lib/format-error'
 import { useOrgData, type CertRow } from '@/lib/org-data-context'
 import CrystalSelect from '@/components/ui/CrystalSelect'
 import CrystalDatePicker from '@/components/ui/CrystalDatePicker'
@@ -146,6 +147,8 @@ function AddCertModal({ orgId, properties, onClose, onAdded }: {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!form.property_id)  { setError('Please select a property.'); return }
+    if (!form.issued_date)  { setError('Please enter an issue date.'); return }
     setSaving(true); setError(null)
 
     const { error } = await createClient()
@@ -161,7 +164,7 @@ function AddCertModal({ orgId, properties, onClose, onAdded }: {
         notes:            form.notes.trim() || null,
       })
 
-    if (error) { setError(error.message); setSaving(false); return }
+    if (error) { setError(friendlyError(error)); setSaving(false); return }
     onAdded()
   }
 

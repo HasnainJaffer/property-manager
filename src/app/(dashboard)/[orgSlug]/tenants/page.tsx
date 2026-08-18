@@ -6,6 +6,7 @@ import { IconX, IconPencil, IconPlus } from '@tabler/icons-react'
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import { createClient } from '@/lib/supabase/client'
+import { friendlyError } from '@/lib/format-error'
 import { useOrgData, type TenantRow } from '@/lib/org-data-context'
 import CrystalSelect from '@/components/ui/CrystalSelect'
 import CrystalDatePicker from '@/components/ui/CrystalDatePicker'
@@ -94,6 +95,8 @@ function AddTenantModal({ orgId, onClose, onAdded }: {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!form.first_name.trim()) { setError('Please enter a first name.'); return }
+    if (!form.last_name.trim())  { setError('Please enter a last name.'); return }
     setSaving(true); setError(null)
 
     const { error: err } = await createClient().from('tenants').insert({
@@ -107,7 +110,7 @@ function AddTenantModal({ orgId, onClose, onAdded }: {
       is_active:            true,
     })
 
-    if (err) { setError(err.message); setSaving(false); return }
+    if (err) { setError(friendlyError(err)); setSaving(false); return }
     onAdded()
   }
 
@@ -285,6 +288,8 @@ function EditTenantModal({ tenant, onClose, onSaved }: {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!form.first_name.trim()) { setSaveError('Please enter a first name.'); return }
+    if (!form.last_name.trim())  { setSaveError('Please enter a last name.'); return }
     setSaving(true); setSaveError(null)
     const { error: err } = await createClient().from('tenants').update({
       first_name:           form.first_name.trim(),
@@ -295,7 +300,7 @@ function EditTenantModal({ tenant, onClose, onSaved }: {
       right_to_rent_expiry: form.right_to_rent_expiry || null,
       is_active:            form.is_active === 'true',
     }).eq('id', tenant.id)
-    if (err) { setSaveError(err.message); setSaving(false); return }
+    if (err) { setSaveError(friendlyError(err)); setSaving(false); return }
     onSaved()
   }
 

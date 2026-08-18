@@ -6,6 +6,7 @@ import { IconX, IconChevronDown, IconPlus } from '@tabler/icons-react'
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import { createClient } from '@/lib/supabase/client'
+import { friendlyError } from '@/lib/format-error'
 import { useOrgData, type IssueRow } from '@/lib/org-data-context'
 import CrystalSelect from '@/components/ui/CrystalSelect'
 import CrystalDatePicker from '@/components/ui/CrystalDatePicker'
@@ -421,6 +422,8 @@ function LogIssueModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!form.property_id)  { setError('Please select a property.'); return }
+    if (!form.title.trim()) { setError('Please enter a title.'); return }
     setLoading(true)
     setError(null)
 
@@ -438,7 +441,7 @@ function LogIssueModal({
         estimated_cost: form.estimated_cost ? parseFloat(form.estimated_cost) : null,
       })
 
-    if (error) { setError(error.message); setLoading(false); return }
+    if (error) { setError(friendlyError(error)); setLoading(false); return }
     onLogged()
   }
 
