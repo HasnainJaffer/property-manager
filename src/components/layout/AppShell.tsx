@@ -1,11 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { usePathname, useParams } from 'next/navigation'
 import Topbar from './Topbar'
 import Sidebar from './Sidebar'
 import MobileDrawer from './MobileDrawer'
 import { useOrgData } from '@/lib/org-data-context'
+import { syncStoredTheme } from '@/lib/theme'
 
 interface AppShellAction {
   label: string
@@ -26,9 +27,17 @@ export default function AppShell({ children, title, subtitle, action, hideAction
   const params   = useParams()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
+  // The theme toggle lives in Settings, but every page needs the saved
+  // preference re-applied on load since only Settings renders the control.
+  useEffect(() => {
+    syncStoredTheme()
+  }, [])
+
   const slug         = (typeof params?.orgSlug === 'string' ? params.orgSlug : '') || orgSlug
   const segments     = pathname.split('/').filter(Boolean)
-  const currentPage  = segments[segments.length - 1] ?? 'dashboard'
+  // First segment after orgSlug, not the last — so a sub-route like
+  // properties/[propertyId] still keeps "Properties" highlighted in the sidebar.
+  const currentPage  = segments[1] ?? 'dashboard'
 
   const firstName    = currentUser?.firstName ?? ''
   const lastName     = currentUser?.lastName  ?? ''

@@ -13,20 +13,32 @@ export interface PropertyUnit {
   unit_type_id: string | null
   status: string
   target_rent: number | null
+  bedrooms: number
+  bathrooms: number
+  furnishing: string
   unit_types: { label: string } | null
 }
 
 export interface PropertyRow {
   id: string
   name: string
+  internal_ref: string | null
   address_line1: string
+  address_line2: string | null
   city: string
+  county: string | null
   postcode: string
+  country: string
   property_type_id: string | null
   purchase_price: number | null
   purchase_date: string | null
   current_valuation: number | null
+  valuation_date: string | null
+  mortgage_lender: string | null
+  mortgage_account_ref: string | null
   mortgage_monthly: number | null
+  description: string | null
+  notes: string | null
   property_types: { label: string } | null
   units: PropertyUnit[]
 }
@@ -61,10 +73,18 @@ export interface TenancyRow {
   deposit_amount: number | null
   deposit_scheme: string | null
   deposit_registered_date: string | null
-  units: { unit_ref: string; properties: { name: string } | null } | null
+  units: { id: string; unit_ref: string; property_id: string; properties: { name: string } | null } | null
   tenancy_tenants: Array<{
     is_lead: boolean
-    tenants: { first_name: string; last_name: string } | null
+    tenants: {
+      id: string
+      first_name: string
+      last_name: string
+      email: string | null
+      phone: string | null
+      right_to_rent_status: string | null
+      right_to_rent_expiry: string | null
+    } | null
   }>
 }
 
@@ -94,6 +114,8 @@ export interface CertRow {
   status: string
   reference_number: string | null
   notes: string | null
+  property_id: string
+  unit_id: string | null
   properties: { name: string } | null
   units: { unit_ref: string } | null
 }
@@ -108,6 +130,8 @@ export interface IssueRow {
   reported_date: string
   scheduled_date: string | null
   estimated_cost: number | null
+  property_id: string
+  unit_id: string | null
   properties: { name: string } | null
   units: { unit_ref: string } | null
 }
@@ -234,10 +258,11 @@ export function OrgDataProvider({
     ] = await Promise.all([
 
       sb.from('properties')
-        .select(`id, name, address_line1, city, postcode,
-          purchase_price, purchase_date, current_valuation, mortgage_monthly,
-          property_types ( label ),
-          units ( id, unit_ref, status, target_rent )`)
+        .select(`id, name, internal_ref, address_line1, address_line2, city, county, postcode, country,
+          purchase_price, purchase_date, current_valuation, valuation_date,
+          mortgage_lender, mortgage_account_ref, mortgage_monthly, description, notes,
+          property_type_id, property_types ( label ),
+          units ( id, unit_ref, unit_type_id, status, target_rent, bedrooms, bathrooms, furnishing, unit_types ( label ) )`)
         .eq('org_id', id).eq('is_active', true).order('created_at', { ascending: true }),
 
       sb.from('property_types').select('id, label').order('sort_order'),
@@ -251,8 +276,8 @@ export function OrgDataProvider({
       sb.from('tenancies')
         .select(`id, status, tenancy_type, rent_amount, rent_frequency,
           start_date, end_date, deposit_amount, deposit_scheme, deposit_registered_date,
-          units ( unit_ref, properties ( name ) ),
-          tenancy_tenants ( is_lead, tenants ( first_name, last_name ) )`)
+          units ( id, unit_ref, property_id, properties ( name ) ),
+          tenancy_tenants ( is_lead, tenants ( id, first_name, last_name, email, phone, right_to_rent_status, right_to_rent_expiry ) )`)
         .eq('org_id', id).order('start_date', { ascending: false }),
 
       sb.from('charges')
@@ -265,14 +290,14 @@ export function OrgDataProvider({
 
       sb.from('certificates')
         .select(`id, certificate_type, issued_date, expiry_date, status,
-          reference_number, notes, properties ( name ), units ( unit_ref )`)
+          reference_number, notes, property_id, unit_id, properties ( name ), units ( unit_ref )`)
         .eq('org_id', id).eq('is_active', true)
         .order('expiry_date', { ascending: true, nullsFirst: false }),
 
       sb.from('issues')
         .select(`id, title, description, source, priority, status,
           reported_date, scheduled_date, estimated_cost,
-          properties ( name ), units ( unit_ref )`)
+          property_id, unit_id, properties ( name ), units ( unit_ref )`)
         .eq('org_id', id).eq('is_active', true).order('reported_date', { ascending: false }),
 
       sb.from('profiles')
@@ -363,8 +388,8 @@ export function OrgDataProvider({
       .from('tenancies')
       .select(`id, status, tenancy_type, rent_amount, rent_frequency,
         start_date, end_date, deposit_amount, deposit_scheme, deposit_registered_date,
-        units ( unit_ref, properties ( name ) ),
-        tenancy_tenants ( is_lead, tenants ( first_name, last_name ) )`)
+        units ( id, unit_ref, property_id, properties ( name ) ),
+        tenancy_tenants ( is_lead, tenants ( id, first_name, last_name, email, phone, right_to_rent_status, right_to_rent_expiry ) )`)
       .eq('org_id', orgId).order('start_date', { ascending: false })
     setTenancies((data as unknown as TenancyRow[]) ?? [])
   }, [orgId])
@@ -384,9 +409,11 @@ export function OrgDataProvider({
     if (!orgId) return
     const { data } = await createClient()
       .from('properties')
-      .select(`id, name, address_line1, city, postcode,
-        purchase_price, purchase_date, current_valuation, mortgage_monthly,
-        property_type_id, property_types ( label ), units ( id, unit_ref, unit_type_id, status, target_rent, unit_types ( label ) )`)
+      .select(`id, name, internal_ref, address_line1, address_line2, city, county, postcode, country,
+        purchase_price, purchase_date, current_valuation, valuation_date,
+        mortgage_lender, mortgage_account_ref, mortgage_monthly, description, notes,
+        property_type_id, property_types ( label ),
+        units ( id, unit_ref, unit_type_id, status, target_rent, bedrooms, bathrooms, furnishing, unit_types ( label ) )`)
       .eq('org_id', orgId).eq('is_active', true).order('created_at', { ascending: true })
     setProperties((data as unknown as PropertyRow[]) ?? [])
   }, [orgId])
@@ -409,7 +436,7 @@ export function OrgDataProvider({
     const { data } = await createClient()
       .from('certificates')
       .select(`id, certificate_type, issued_date, expiry_date, status,
-        reference_number, notes, properties ( name ), units ( unit_ref )`)
+        reference_number, notes, property_id, unit_id, properties ( name ), units ( unit_ref )`)
       .eq('org_id', orgId).eq('is_active', true)
       .order('expiry_date', { ascending: true, nullsFirst: false })
     setCerts((data as unknown as CertRow[]) ?? [])
@@ -421,7 +448,7 @@ export function OrgDataProvider({
       .from('issues')
       .select(`id, title, description, source, priority, status,
         reported_date, scheduled_date, estimated_cost,
-        properties ( name ), units ( unit_ref )`)
+        property_id, unit_id, properties ( name ), units ( unit_ref )`)
       .eq('org_id', orgId).eq('is_active', true).order('reported_date', { ascending: false })
     setIssues((data as unknown as IssueRow[]) ?? [])
   }, [orgId])
