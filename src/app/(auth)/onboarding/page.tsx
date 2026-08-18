@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { createClient } from '@/lib/supabase/client'
+import { friendlyError } from '@/lib/format-error'
 
 interface OrgType {
   id: string | null
@@ -42,7 +43,7 @@ export default function OnboardingPage() {
     const supabase = createClient()
 
     supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) router.replace('/login')
+      if (!user) router.replace('/signup')
     })
 
     supabase
@@ -80,7 +81,7 @@ export default function OnboardingPage() {
         .eq('name', selectedType.name)
         .single()
       if (typeErr || !typeRow) {
-        setError(`Could not resolve organisation type. DB error: ${typeErr?.message ?? 'no row found'}`)
+        setError(typeErr ? friendlyError(typeErr) : 'Please select a portfolio type.')
         setLoading(false)
         return
       }
@@ -93,7 +94,7 @@ export default function OnboardingPage() {
       .eq('name', 'owner')
       .single()
     if (roleError || !ownerRole) {
-      setError(`Could not load owner role. DB error: ${roleError?.message ?? 'no row found'}`)
+      setError(roleError ? friendlyError(roleError) : 'Something went wrong. Please try again.')
       setLoading(false)
       return
     }
@@ -104,7 +105,7 @@ export default function OnboardingPage() {
     const { error: orgError } = await supabase
       .from('organisations')
       .insert({ id: orgId, name: orgName, slug, organisation_type_id: typeId })
-    if (orgError) { setError(orgError.message); setLoading(false); return }
+    if (orgError) { setError(friendlyError(orgError)); setLoading(false); return }
 
     const firstName = user.user_metadata?.first_name ?? ''
     const lastName  = user.user_metadata?.last_name  ?? ''
@@ -112,7 +113,7 @@ export default function OnboardingPage() {
     const { error: profileError } = await supabase
       .from('profiles')
       .insert({ user_id: user.id, org_id: orgId, role_id: ownerRole.id, first_name: firstName, last_name: lastName })
-    if (profileError) { setError(profileError.message); setLoading(false); return }
+    if (profileError) { setError(friendlyError(profileError)); setLoading(false); return }
 
     router.push(`/${slug}/dashboard`)
     router.refresh()

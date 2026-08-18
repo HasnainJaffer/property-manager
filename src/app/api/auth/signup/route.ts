@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { type CookieOptions } from '@supabase/ssr'
 import { NextRequest, NextResponse } from 'next/server'
 import { checkSignupRateLimit, getClientIp } from '@/lib/rate-limit'
+import { friendlyError } from '@/lib/format-error'
 
 export async function POST(request: NextRequest) {
   const { success } = await checkSignupRateLimit(getClientIp(request))
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
   })
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 })
+    return NextResponse.json({ error: friendlyError(error, 'Could not create your account. Please try again.') }, { status: 400 })
   }
 
   // Supabase returns { user: null, session: null } with no error when the email is already registered

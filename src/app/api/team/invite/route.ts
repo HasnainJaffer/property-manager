@@ -3,6 +3,7 @@ import { Resend } from 'resend'
 import { randomBytes } from 'crypto'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { friendlyError } from '@/lib/format-error'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest) {
   if (insertError) {
     const msg = insertError.message.includes('unique')
       ? 'An invitation for this email address already exists.'
-      : insertError.message
+      : friendlyError(insertError, 'Could not send the invitation. Please try again.')
     return NextResponse.json({ error: msg }, { status: 400 })
   }
 

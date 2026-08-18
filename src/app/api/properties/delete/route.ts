@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { friendlyError } from '@/lib/format-error'
 
 export async function POST(req: NextRequest) {
   const { propertyId } = await req.json()
@@ -39,7 +40,12 @@ export async function POST(req: NextRequest) {
   const admin = createAdminClient()
   const { error } = await admin.rpc('delete_property_cascade', { p_property_id: propertyId })
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) {
+    return NextResponse.json(
+      { error: friendlyError(error, 'Could not delete this property. Please try again.') },
+      { status: 500 }
+    )
+  }
 
   return NextResponse.json({ ok: true })
 }

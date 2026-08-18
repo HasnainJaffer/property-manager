@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient as createServerClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { friendlyError } from '@/lib/format-error'
 
 export async function POST(req: NextRequest) {
   const body = await req.json()
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
     if (createError) {
       const msg = createError.message.toLowerCase().includes('already')
         ? 'An account with this email already exists. Please sign in instead.'
-        : createError.message
+        : friendlyError(createError, 'Could not create your account. Please try again.')
       return NextResponse.json({ error: msg }, { status: 400 })
     }
 
