@@ -47,8 +47,8 @@ const NAV_SECTIONS: NavSection[] = [
     label: 'PORTFOLIO',
     items: [
       { id: 'properties',  label: 'Properties',  icon: IconBuildingEstate,  allowedRoles: ['owner','manager','accountant','staff','maintenance','viewer'] },
-      { id: 'tenancies',   label: 'Tenancies',   icon: IconFileText,        allowedRoles: ['owner','manager','accountant','viewer'] },
       { id: 'tenants',     label: 'Tenants',     icon: IconUsers,           allowedRoles: ['owner','manager','accountant','viewer'] },
+      { id: 'tenancies',   label: 'Tenancies',   icon: IconFileText,        allowedRoles: ['owner','manager','accountant','viewer'] },
     ],
   },
   {
@@ -172,14 +172,20 @@ export default function MobileDrawer({
             {/* Brand + close button */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 8px 14px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{
-                  width: 28, height: 28, borderRadius: 8, position: 'relative', flexShrink: 0,
-                  background: 'conic-gradient(from 140deg, var(--indigo), var(--cyan), var(--mint), var(--indigo))',
-                  boxShadow: '0 6px 20px var(--glow-i), inset 0 0 0 1px rgba(255,255,255,.2)',
-                }}>
-                  <div style={{ position: 'absolute', inset: 6, borderRadius: 4, background: 'var(--bg)' }} />
-                </div>
-                <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>LetroFlow</span>
+                <img
+                  src="/logo/letroflow-mark.svg"
+                  alt=""
+                  width={28}
+                  height={28}
+                  style={{ flexShrink: 0, borderRadius: 8, boxShadow: '0 6px 20px var(--glow-i)' }}
+                />
+                <span style={{ fontSize: 15, fontWeight: 600, letterSpacing: '-0.01em' }}>
+                  <span style={{ color: 'var(--text)' }}>Letro</span>
+                  <span style={{
+                    background: 'linear-gradient(90deg, var(--indigo), var(--cyan))',
+                    WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent',
+                  }}>Flow</span>
+                </span>
               </div>
               <button
                 onClick={onClose}

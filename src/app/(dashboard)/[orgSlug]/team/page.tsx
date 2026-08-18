@@ -253,7 +253,9 @@ export default function TeamPage() {
               {/* ── Members skeleton — mirrors the real table's chrome ── */}
               <div>
                 <SectionHeading>Members</SectionHeading>
-                <div style={tableCard}>
+
+                {/* Desktop skeleton table */}
+                <div className="hidden md:block" style={tableCard}>
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid var(--border)' }}>
@@ -284,12 +286,40 @@ export default function TeamPage() {
                     </tbody>
                   </table>
                 </div>
+
+                {/* Mobile skeleton cards — mirror the real card layout */}
+                <div className="flex md:hidden" style={{ flexDirection: 'column', gap: 10 }}>
+                  {[0, 1, 2].map(r => (
+                    <div key={r} style={{
+                      background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 14,
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                        <Skeleton width={30} height={30} radius={999} />
+                        <div style={{ minWidth: 0 }}>
+                          <span style={{ height: 18, marginBottom: 3, display: 'flex', alignItems: 'center' }}>
+                            <Skeleton width={[116, 96, 132][r]} height={12} />
+                          </span>
+                          <span style={{ height: 15, display: 'flex', alignItems: 'center' }}>
+                            <Skeleton width={78} height={10} />
+                          </span>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
+                        <Skeleton width={72} height={20} radius={999} />
+                        <Skeleton width={58} height={20} radius={999} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               {/* ── Invitations skeleton — mirrors the real table's chrome ── */}
               <div>
                 <SectionHeading>Invitations</SectionHeading>
-                <div style={tableCard}>
+
+                {/* Desktop skeleton table */}
+                <div className="hidden md:block" style={tableCard}>
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid var(--border)' }}>
@@ -331,6 +361,34 @@ export default function TeamPage() {
                     </tbody>
                   </table>
                 </div>
+
+                {/* Mobile skeleton cards — mirror the real card layout */}
+                <div className="flex md:hidden" style={{ flexDirection: 'column', gap: 10 }}>
+                  {[0, 1].map(r => (
+                    <div key={r} style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 14 }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
+                        <div style={{ minWidth: 0 }}>
+                          <span style={{ height: 18, marginBottom: 5, display: 'flex', alignItems: 'center' }}>
+                            <Skeleton width={[172, 148][r]} height={12} />
+                          </span>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <Skeleton width={72} height={20} radius={999} />
+                            <Skeleton width={64} height={20} radius={999} />
+                          </div>
+                        </div>
+                        <Skeleton width={26} height={26} radius={6} />
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 8, borderTop: '1px solid var(--border)' }}>
+                        <span style={{ height: 15, display: 'flex', alignItems: 'center' }}>
+                          <Skeleton width={72} height={10} />
+                        </span>
+                        <span style={{ height: 15, display: 'flex', alignItems: 'center' }}>
+                          <Skeleton width={72} height={10} />
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
 
             </div>
@@ -345,52 +403,92 @@ export default function TeamPage() {
                     <p style={{ fontSize: 13, color: 'var(--text-mute)', margin: 0 }}>No members yet.</p>
                   </div>
                 ) : (
-                  <div style={tableCard}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                      <thead>
-                        <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                          <th style={thStyle}>Name</th>
-                          <th style={thStyle}>Role</th>
-                          <th style={thStyle}>Joined</th>
-                          <th style={thStyle}>Status</th>
-                        </tr>
-                      </thead>
-                      <motion.tbody variants={stagger} initial="hidden" animate="visible">
-                        {members.map((m, i) => (
-                          <motion.tr
-                            key={m.id}
-                            variants={row}
-                            className="crystal-table-row"
-                            style={{ borderBottom: i < members.length - 1 ? '1px solid var(--border)' : 'none' }}
-                          >
-                            {/* Avatar + name */}
-                            <td style={tdBase}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                <div style={{
-                                  width: 30, height: 30, borderRadius: '50%', flexShrink: 0,
-                                  background: 'linear-gradient(135deg, var(--indigo), var(--cyan))',
-                                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                  boxShadow: '0 2px 8px var(--glow-i)',
-                                }}>
-                                  <span style={{ fontSize: 10.5, fontWeight: 600, color: '#fff' }}>
-                                    {initials(m.first_name, m.last_name)}
+                  <>
+                    {/* Desktop table */}
+                    <div className="hidden md:block" style={tableCard}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                        <thead>
+                          <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                            <th style={thStyle}>Name</th>
+                            <th style={thStyle}>Role</th>
+                            <th style={thStyle}>Joined</th>
+                            <th style={thStyle}>Status</th>
+                          </tr>
+                        </thead>
+                        <motion.tbody variants={stagger} initial="hidden" animate="visible">
+                          {members.map((m, i) => (
+                            <motion.tr
+                              key={m.id}
+                              variants={row}
+                              className="crystal-table-row"
+                              style={{ borderBottom: i < members.length - 1 ? '1px solid var(--border)' : 'none' }}
+                            >
+                              {/* Avatar + name */}
+                              <td style={tdBase}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                  <div style={{
+                                    width: 30, height: 30, borderRadius: '50%', flexShrink: 0,
+                                    background: 'linear-gradient(135deg, var(--indigo), var(--cyan))',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    boxShadow: '0 2px 8px var(--glow-i)',
+                                  }}>
+                                    <span style={{ fontSize: 10.5, fontWeight: 600, color: '#fff' }}>
+                                      {initials(m.first_name, m.last_name)}
+                                    </span>
+                                  </div>
+                                  <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--text)', whiteSpace: 'nowrap' }}>
+                                    {[m.first_name, m.last_name].filter(Boolean).join(' ') || '—'}
                                   </span>
                                 </div>
-                                <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--text)', whiteSpace: 'nowrap' }}>
-                                  {[m.first_name, m.last_name].filter(Boolean).join(' ') || '—'}
-                                </span>
-                              </div>
-                            </td>
-                            <td style={tdBase}><RoleBadge role={m.roles} /></td>
-                            <td style={{ ...tdBase, fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>
-                              {fmtDate(m.created_at)}
-                            </td>
-                            <td style={tdBase}><StatusBadge isActive={m.is_active} /></td>
-                          </motion.tr>
-                        ))}
-                      </motion.tbody>
-                    </table>
-                  </div>
+                              </td>
+                              <td style={tdBase}><RoleBadge role={m.roles} /></td>
+                              <td style={{ ...tdBase, fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>
+                                {fmtDate(m.created_at)}
+                              </td>
+                              <td style={tdBase}><StatusBadge isActive={m.is_active} /></td>
+                            </motion.tr>
+                          ))}
+                        </motion.tbody>
+                      </table>
+                    </div>
+
+                    {/* Mobile cards */}
+                    <motion.div className="flex md:hidden" variants={stagger} initial="hidden" animate="visible"
+                      style={{ flexDirection: 'column', gap: 10 }}>
+                      {members.map(m => (
+                        <motion.div key={m.id} variants={row}
+                          style={{
+                            background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 14,
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+                          }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                            <div style={{
+                              width: 30, height: 30, borderRadius: '50%', flexShrink: 0,
+                              background: 'linear-gradient(135deg, var(--indigo), var(--cyan))',
+                              display: 'flex', alignItems: 'center', justifyContent: 'center',
+                              boxShadow: '0 2px 8px var(--glow-i)',
+                            }}>
+                              <span style={{ fontSize: 10.5, fontWeight: 600, color: '#fff' }}>
+                                {initials(m.first_name, m.last_name)}
+                              </span>
+                            </div>
+                            <div style={{ minWidth: 0 }}>
+                              <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 2 }}>
+                                {[m.first_name, m.last_name].filter(Boolean).join(' ') || '—'}
+                              </p>
+                              <p style={{ fontSize: 11, fontFamily: 'var(--font-mono)', color: 'var(--text-mute)' }}>
+                                Joined {fmtDate(m.created_at)}
+                              </p>
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5, flexShrink: 0 }}>
+                            <RoleBadge role={m.roles} />
+                            <StatusBadge isActive={m.is_active} />
+                          </div>
+                        </motion.div>
+                      ))}
+                    </motion.div>
+                  </>
                 )}
               </div>
 
@@ -402,61 +500,108 @@ export default function TeamPage() {
                     <p style={{ fontSize: 13, color: 'var(--text-mute)', margin: 0 }}>No invitations sent yet.</p>
                   </div>
                 ) : (
-                  <div style={tableCard}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                      <thead>
-                        <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                          <th style={thStyle}>Email</th>
-                          <th style={thStyle}>Role</th>
-                          <th style={thStyle}>Sent</th>
-                          <th style={thStyle}>Expires</th>
-                          <th style={thStyle}>Status</th>
-                          <th style={thStyle}></th>
-                        </tr>
-                      </thead>
-                      <motion.tbody variants={stagger} initial="hidden" animate="visible">
-                        {invites.map((inv, i) => {
-                          const expired = isExpired(inv.expires_at)
-                          return (
-                            <motion.tr
-                              key={inv.id}
-                              variants={row}
-                              className="crystal-table-row"
-                              style={{ borderBottom: i < invites.length - 1 ? '1px solid var(--border)' : 'none' }}
-                            >
-                              <td style={{ ...tdBase, color: 'var(--text)', fontWeight: 500 }}>{inv.email}</td>
-                              <td style={tdBase}><RoleBadge role={inv.roles} /></td>
-                              <td style={{ ...tdBase, fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>
-                                {fmtDate(inv.created_at)}
-                              </td>
-                              <td style={{ ...tdBase, fontFamily: 'var(--font-mono)', fontSize: 11, whiteSpace: 'nowrap', color: expired ? 'var(--rose)' : 'var(--text-dim)' }}>
-                                {fmtDate(inv.expires_at)}
-                              </td>
-                              <td style={tdBase}><InviteStatusBadge invite={inv} /></td>
-                              <td style={{ ...tdBase, textAlign: 'right' }}>
-                                {!inv.accepted_at && (
-                                  <button
-                                    onClick={() => handleCancelInvite(inv.id)}
-                                    title="Cancel invitation"
-                                    style={{
-                                      width: 26, height: 26, borderRadius: 6,
-                                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                                      border: '1px solid var(--border)', background: 'transparent',
-                                      color: 'var(--text-mute)', cursor: 'pointer', transition: 'color .15s, border-color .15s',
-                                    }}
-                                    onMouseEnter={e => { e.currentTarget.style.color = 'var(--rose)'; e.currentTarget.style.borderColor = 'rgba(251,113,133,0.4)' }}
-                                    onMouseLeave={e => { e.currentTarget.style.color = 'var(--text-mute)'; e.currentTarget.style.borderColor = 'var(--border)' }}
-                                  >
-                                    <IconTrash size={12} strokeWidth={1.75} />
-                                  </button>
-                                )}
-                              </td>
-                            </motion.tr>
-                          )
-                        })}
-                      </motion.tbody>
-                    </table>
-                  </div>
+                  <>
+                    {/* Desktop table */}
+                    <div className="hidden md:block" style={tableCard}>
+                      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                        <thead>
+                          <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                            <th style={thStyle}>Email</th>
+                            <th style={thStyle}>Role</th>
+                            <th style={thStyle}>Sent</th>
+                            <th style={thStyle}>Expires</th>
+                            <th style={thStyle}>Status</th>
+                            <th style={thStyle}></th>
+                          </tr>
+                        </thead>
+                        <motion.tbody variants={stagger} initial="hidden" animate="visible">
+                          {invites.map((inv, i) => {
+                            const expired = isExpired(inv.expires_at)
+                            return (
+                              <motion.tr
+                                key={inv.id}
+                                variants={row}
+                                className="crystal-table-row"
+                                style={{ borderBottom: i < invites.length - 1 ? '1px solid var(--border)' : 'none' }}
+                              >
+                                <td style={{ ...tdBase, color: 'var(--text)', fontWeight: 500 }}>{inv.email}</td>
+                                <td style={tdBase}><RoleBadge role={inv.roles} /></td>
+                                <td style={{ ...tdBase, fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>
+                                  {fmtDate(inv.created_at)}
+                                </td>
+                                <td style={{ ...tdBase, fontFamily: 'var(--font-mono)', fontSize: 11, whiteSpace: 'nowrap', color: expired ? 'var(--rose)' : 'var(--text-dim)' }}>
+                                  {fmtDate(inv.expires_at)}
+                                </td>
+                                <td style={tdBase}><InviteStatusBadge invite={inv} /></td>
+                                <td style={{ ...tdBase, textAlign: 'right' }}>
+                                  {!inv.accepted_at && (
+                                    <button
+                                      onClick={() => handleCancelInvite(inv.id)}
+                                      title="Cancel invitation"
+                                      style={{
+                                        width: 26, height: 26, borderRadius: 6,
+                                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                        border: '1px solid var(--border)', background: 'transparent',
+                                        color: 'var(--text-mute)', cursor: 'pointer', transition: 'color .15s, border-color .15s',
+                                      }}
+                                      onMouseEnter={e => { e.currentTarget.style.color = 'var(--rose)'; e.currentTarget.style.borderColor = 'rgba(251,113,133,0.4)' }}
+                                      onMouseLeave={e => { e.currentTarget.style.color = 'var(--text-mute)'; e.currentTarget.style.borderColor = 'var(--border)' }}
+                                    >
+                                      <IconTrash size={12} strokeWidth={1.75} />
+                                    </button>
+                                  )}
+                                </td>
+                              </motion.tr>
+                            )
+                          })}
+                        </motion.tbody>
+                      </table>
+                    </div>
+
+                    {/* Mobile cards */}
+                    <motion.div className="flex md:hidden" variants={stagger} initial="hidden" animate="visible"
+                      style={{ flexDirection: 'column', gap: 10 }}>
+                      {invites.map(inv => {
+                        const expired = isExpired(inv.expires_at)
+                        return (
+                          <motion.div key={inv.id} variants={row}
+                            style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 14 }}>
+                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
+                              <div style={{ minWidth: 0 }}>
+                                <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginBottom: 5 }}>
+                                  {inv.email}
+                                </p>
+                                <div style={{ display: 'flex', gap: 6 }}>
+                                  <RoleBadge role={inv.roles} />
+                                  <InviteStatusBadge invite={inv} />
+                                </div>
+                              </div>
+                              {!inv.accepted_at && (
+                                <button
+                                  onClick={() => handleCancelInvite(inv.id)}
+                                  title="Cancel invitation"
+                                  style={{
+                                    width: 26, height: 26, borderRadius: 6, flexShrink: 0,
+                                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                    border: '1px solid var(--border)', background: 'transparent',
+                                    color: 'var(--text-mute)', cursor: 'pointer', transition: 'color .15s, border-color .15s',
+                                  }}
+                                  onMouseEnter={e => { e.currentTarget.style.color = 'var(--rose)'; e.currentTarget.style.borderColor = 'rgba(251,113,133,0.4)' }}
+                                  onMouseLeave={e => { e.currentTarget.style.color = 'var(--text-mute)'; e.currentTarget.style.borderColor = 'var(--border)' }}
+                                >
+                                  <IconTrash size={12} strokeWidth={1.75} />
+                                </button>
+                              )}
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: 11 }}>
+                              <span style={{ color: 'var(--text-mute)' }}>Sent {fmtDate(inv.created_at)}</span>
+                              <span style={{ color: expired ? 'var(--rose)' : 'var(--text-mute)' }}>Expires {fmtDate(inv.expires_at)}</span>
+                            </div>
+                          </motion.div>
+                        )
+                      })}
+                    </motion.div>
+                  </>
                 )}
               </div>
 

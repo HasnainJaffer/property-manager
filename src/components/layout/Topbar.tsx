@@ -1,7 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { IconSun, IconMoon, IconMenu2, IconPlus } from '@tabler/icons-react'
+import { IconMenu2, IconPlus } from '@tabler/icons-react'
 
 interface TopbarAction {
   label: string
@@ -17,22 +16,6 @@ interface TopbarProps {
 }
 
 export default function Topbar({ title, subtitle, action, onMenuOpen, hideActionOnMobile }: TopbarProps) {
-  const [isDark, setIsDark] = useState(true)
-
-  useEffect(() => {
-    const saved = localStorage.getItem('theme')
-    const theme = saved ?? document.documentElement.getAttribute('data-theme') ?? 'dark'
-    setIsDark(theme !== 'light')
-    document.documentElement.setAttribute('data-theme', theme === 'light' ? 'light' : 'dark')
-  }, [])
-
-  function toggleTheme() {
-    const next = isDark ? 'light' : 'dark'
-    document.documentElement.setAttribute('data-theme', next)
-    localStorage.setItem('theme', next)
-    setIsDark(!isDark)
-  }
-
   const iconBtnStyle: React.CSSProperties = {
     width: 34, height: 34, borderRadius: 8, flexShrink: 0,
     display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -79,20 +62,8 @@ export default function Topbar({ title, subtitle, action, onMenuOpen, hideAction
           </h1>
         </div>
 
-        {/* Right: search (desktop) + theme + bell + action */}
+        {/* Right: action */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-
-          {/* Theme toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label="Toggle theme"
-            style={iconBtnStyle}
-            onMouseEnter={e => { e.currentTarget.style.color = 'var(--text)'; e.currentTarget.style.borderColor = 'var(--border-2)' }}
-            onMouseLeave={e => { e.currentTarget.style.color = 'var(--text-dim)'; e.currentTarget.style.borderColor = 'var(--border)' }}
-          >
-            {isDark ? <IconSun size={15} strokeWidth={1.75} /> : <IconMoon size={15} strokeWidth={1.75} />}
-          </button>
 
           {/* Primary action — "+" on mobile, full label on desktop */}
           {action && (

@@ -3,12 +3,13 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { IconCheck, IconAlertTriangle, IconX, IconDeviceFloppy } from '@tabler/icons-react'
+import { IconCheck, IconAlertTriangle, IconX, IconDeviceFloppy, IconSun, IconMoon } from '@tabler/icons-react'
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import { useOrgData } from '@/lib/org-data-context'
 import CrystalSelect, { type SelectOption } from '@/components/ui/CrystalSelect'
 import { createClient } from '@/lib/supabase/client'
+import { getStoredTheme, setStoredTheme, type Theme } from '@/lib/theme'
 
 // ─── Plan config ──────────────────────────────────────────────────────────────
 
@@ -235,8 +236,14 @@ export default function SettingsPage() {
   const [saved,           setSaved]           = useState(false)
   const [saveError,       setSaveError]       = useState('')
   const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [theme,           setThemeState]      = useState<Theme>(() => getStoredTheme())
 
   const isOwner = currentUser?.role === 'owner'
+
+  function handleSetTheme(next: Theme) {
+    setStoredTheme(next)
+    setThemeState(next)
+  }
 
   useEffect(() => {
     if (!orgId) return
@@ -320,7 +327,7 @@ export default function SettingsPage() {
               Organisation Details
             </h2>
             <p style={{ fontSize: 12, color: 'var(--text-mute)', margin: '0 0 24px' }}>
-              Update your organisation's name, portfolio type, and contact email.
+              Update your organisation&apos;s name, portfolio type, and contact email.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -377,11 +384,50 @@ export default function SettingsPage() {
             )}
           </motion.div>
 
-          {/* ── Subscription ──────────────────────────────────────────── */}
+          {/* ── Appearance ─────────────────────────────────────────────── */}
           <motion.div
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.18, delay: 0.07 }}
+            style={cardStyle}
+          >
+            <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', margin: '0 0 4px' }}>
+              Appearance
+            </h2>
+            <p style={{ fontSize: 12, color: 'var(--text-mute)', margin: '0 0 20px' }}>
+              Choose how LetroFlow looks on this device.
+            </p>
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              {(['light', 'dark'] as const).map(t => {
+                const active = theme === t
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => handleSetTheme(t)}
+                    style={{
+                      flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                      padding: '12px 16px', borderRadius: 10, fontSize: 13, fontWeight: 500,
+                      background: active ? 'rgba(129,140,248,.1)' : 'var(--surface-2)',
+                      border: `1px solid ${active ? 'rgba(129,140,248,.4)' : 'var(--border-2)'}`,
+                      color: active ? 'var(--indigo)' : 'var(--text-dim)',
+                      cursor: 'pointer', transition: 'background .15s, border-color .15s, color .15s',
+                    }}
+                  >
+                    {t === 'light' ? <IconSun size={16} strokeWidth={1.75} /> : <IconMoon size={16} strokeWidth={1.75} />}
+                    {t === 'light' ? 'Light' : 'Dark'}
+                  </button>
+                )
+              })}
+            </div>
+          </motion.div>
+
+          {/* ── Subscription ──────────────────────────────────────────── */}
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, delay: 0.14 }}
             style={cardStyle}
           >
             <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', margin: '0 0 4px' }}>
@@ -443,7 +489,7 @@ export default function SettingsPage() {
           <motion.div
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, delay: 0.14 }}
+            transition={{ duration: 0.18, delay: 0.21 }}
             style={{
               ...cardStyle,
               border: '1px solid rgba(251,113,133,0.18)',
