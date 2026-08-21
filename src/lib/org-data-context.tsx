@@ -478,8 +478,13 @@ export function OrgDataProvider({
 
   // Cycle through loading messages while the bootstrap is running
   const [loadingMsg, setLoadingMsg] = useState('Getting your data…')
+  const [trackedLoading, setTrackedLoading] = useState(loading)
+  if (loading !== trackedLoading) {
+    setTrackedLoading(loading)
+    if (!loading) setLoadingMsg('Getting your data…')
+  }
   useEffect(() => {
-    if (!loading) { setLoadingMsg('Getting your data…'); return }
+    if (!loading) return
     const t = setTimeout(() => setLoadingMsg('Loading application…'), 1800)
     return () => clearTimeout(t)
   }, [loading])

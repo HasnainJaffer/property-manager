@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useRef, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { IconCalendar, IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
@@ -60,6 +60,10 @@ function buildCells(viewYear: number, viewMonth: number): Cell[] {
   return cells
 }
 
+// ─── SSR-safe "mounted" check (for portal rendering) ───────────────────────────
+
+const emptySubscribe = () => () => {}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 interface CrystalDatePickerProps {
@@ -81,12 +85,10 @@ export default function CrystalDatePicker({
   const [viewYear,  setViewYear]  = useState(parsed?.year  ?? today.getFullYear())
   const [viewMonth, setViewMonth] = useState(parsed?.month ?? today.getMonth())
   const [rect,      setRect]      = useState<DOMRect | null>(null)
-  const [mounted,   setMounted]   = useState(false)
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
 
   const triggerRef   = useRef<HTMLButtonElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => { setMounted(true) }, [])
 
   function handleToggle() {
     if (!open && triggerRef.current) {

@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { createAdminClient } from '@/lib/supabase/admin'
 import InviteAcceptCard from './InviteAcceptCard'
 
@@ -11,7 +12,7 @@ export default async function InvitePage({ params }: Props) {
   const { token } = await params
   const admin = createAdminClient()
 
-  const { data: invite, error: inviteError } = await admin
+  const { data: invite } = await admin
     .from('invitations')
     .select(`
       id, email, expires_at, accepted_at, invited_by, org_id,
@@ -105,7 +106,7 @@ export default async function InvitePage({ params }: Props) {
                 <p style={{ fontSize: 13, color: 'var(--text-dim)', margin: '0 0 20px', lineHeight: 1.55 }}>
                   This invitation has already been used. Sign in to access {org?.name ?? 'your organisation'}.
                 </p>
-                <a
+                <Link
                   href="/login"
                   style={{
                     display: 'inline-block', padding: '9px 20px', borderRadius: 9,
@@ -115,7 +116,7 @@ export default async function InvitePage({ params }: Props) {
                   }}
                 >
                   Sign in
-                </a>
+                </Link>
               </>
             )}
           </div>

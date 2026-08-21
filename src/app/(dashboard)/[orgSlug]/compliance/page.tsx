@@ -293,24 +293,24 @@ function MF({ label, required, children }: { label: string; required?: boolean; 
 
 // ─── Mobile cert detail modal ─────────────────────────────────────────────────
 
+const detailRowLabelStyle: React.CSSProperties = {
+  fontSize: 10, fontWeight: 600, textTransform: 'uppercase',
+  letterSpacing: '0.1em', color: 'var(--text-mute)', marginBottom: 4,
+}
+const detailRowValueStyle: React.CSSProperties = {
+  fontSize: 13, color: 'var(--text)', fontWeight: 500,
+}
+
+function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <p style={detailRowLabelStyle}>{label}</p>
+      <div style={detailRowValueStyle}>{children}</div>
+    </div>
+  )
+}
+
 function CertDetailModal({ cert, onClose }: { cert: CertRow; onClose: () => void }) {
-  const labelStyle: React.CSSProperties = {
-    fontSize: 10, fontWeight: 600, textTransform: 'uppercase',
-    letterSpacing: '0.1em', color: 'var(--text-mute)', marginBottom: 4,
-  }
-  const valueStyle: React.CSSProperties = {
-    fontSize: 13, color: 'var(--text)', fontWeight: 500,
-  }
-
-  function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <p style={labelStyle}>{label}</p>
-        <div style={valueStyle}>{children}</div>
-      </div>
-    )
-  }
-
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <motion.div

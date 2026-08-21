@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { IconX, IconTrash, IconPlus } from '@tabler/icons-react'
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
-import { useOrgData, type MemberRow, type InviteRow, type RoleOption } from '@/lib/org-data-context'
+import { useOrgData, type InviteRow, type RoleOption } from '@/lib/org-data-context'
 import CrystalSelect from '@/components/ui/CrystalSelect'
 import Skeleton from '@/components/ui/Skeleton'
 

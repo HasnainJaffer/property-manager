@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { IconChevronDown, IconCheck } from '@tabler/icons-react'
@@ -9,6 +9,9 @@ export interface SelectOption {
   value: string
   label: string
 }
+
+// SSR-safe "mounted" check (for portal rendering)
+const emptySubscribe = () => () => {}
 
 interface CrystalSelectProps {
   value: string
@@ -25,11 +28,9 @@ export default function CrystalSelect({
 }: CrystalSelectProps) {
   const [open, setOpen]       = useState(false)
   const [rect, setRect]       = useState<DOMRect | null>(null)
-  const [mounted, setMounted] = useState(false)
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false)
   const triggerRef            = useRef<HTMLButtonElement>(null)
   const containerRef          = useRef<HTMLDivElement>(null)
-
-  useEffect(() => { setMounted(true) }, [])
 
   function handleToggle() {
     if (!open && triggerRef.current) {
