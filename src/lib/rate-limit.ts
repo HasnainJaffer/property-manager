@@ -15,7 +15,7 @@ const redis =
 const signupRatelimit = redis
   ? new Ratelimit({
       redis,
-      limiter: Ratelimit.slidingWindow(5, '1 h'),
+      limiter: Ratelimit.slidingWindow(15, '1 h'),
       prefix: 'ratelimit:signup',
     })
   : null

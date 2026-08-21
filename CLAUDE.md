@@ -46,7 +46,7 @@ Two domains, one Vercel project: `middleware.ts` checks the hostname and rewrite
 22. Duplicate signup emails are not an error — Supabase returns `{ user: null, session: null }` with `error: null` to prevent enumeration. Detect `!data.user && !data.session`; the `identities` check does not work.
 23. Invite accept: create the user with `admin.auth.admin.createUser({ email_confirm: true })`, and do **not** put `org_id` in `user_metadata` — that makes `handle_new_user` skip profile creation while the accept route is already inserting it. Filter pending invites with `.is('accepted_at', null)`.
 24. `/invite/[token]/page.tsx` requires `export const dynamic = 'force-dynamic'`.
-25. Rate limiters (`src/lib/rate-limit.ts`) **fail open** when the Upstash env vars are absent — production has no rate limiting until they are set on Vercel. Signup 5/IP/hr, login 10/IP/15min.
+25. Rate limiters (`src/lib/rate-limit.ts`) **fail open** when the Upstash env vars are absent — production has no rate limiting until they are set on Vercel. Signup 15/IP/hr, login 10/IP/15min.
 26. Resend sends from `noreply@invites.letroflow.com`. `onboarding@resend.dev` only delivers to the account owner.
 
 ## Domain values
@@ -81,5 +81,4 @@ Two domains, one Vercel project: `middleware.ts` checks the hostname and rewrite
 ## Now
 
 - Stripe billing: start with the webhook route and a test-mode product.
-- Migration 017 (widens the `charges.charge_type` CHECK constraint to match the UI's type options) needs running in the Supabase SQL Editor if not already applied — without it, Maintenance/Insurance/Management Fee/Deposit Return/Legal charges fail to insert.
 - `npm run lint` has ~75 pre-existing `react-hooks` errors (`set-state-in-effect`, `static-components`). Fix opportunistically.

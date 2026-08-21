@@ -28,7 +28,6 @@ Deployment: Vercel, `master` → production · daily cron (`/api/cron/generate-c
 
 - Stripe billing integration (🔜)
 - ~75 pre-existing `react-hooks` lint errors
-- Migration 017 must be run against the production Supabase instance if it hasn't been already.
 
 ## Implementation notes kept for reference
 
