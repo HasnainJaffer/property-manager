@@ -815,7 +815,11 @@ export default function MaintenancePage() {
                     />
                   ))}
                 </div>
-                <DragOverlay>
+                {/* dropAnimation disabled — Framer's `layout` transition on the real
+                    card already animates the settle into its new column; letting
+                    dnd-kit's own drop-flight animation run too races it and can
+                    aim at a stale rect before the status update lands. */}
+                <DragOverlay dropAnimation={null}>
                   {activeIssue && (
                     <IssueCardVisual issue={activeIssue} onStatusChange={() => {}} dragging />
                   )}
