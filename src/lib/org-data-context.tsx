@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { friendlyError } from '@/lib/format-error'
 import type { UserRole } from '@/lib/types'
 import LoadingScreen from '@/components/ui/LoadingScreen'
 
@@ -134,6 +135,9 @@ export interface IssueRow {
   unit_id: string | null
   properties: { name: string } | null
   units: { unit_ref: string } | null
+  is_active: boolean
+  archived_at: string | null
+  deleted_at: string | null
 }
 
 export interface MemberRow {
@@ -194,6 +198,10 @@ interface OrgContextValue {
   refreshTeam: () => Promise<void>
   // Optimistic updates — instant UI, DB write happens in background
   updateIssueStatus: (id: string, status: string) => Promise<void>
+  archiveIssue: (id: string) => Promise<void>
+  deleteIssue: (id: string) => Promise<void>
+  restoreIssue: (id: string) => Promise<void>
+  permanentlyDeleteIssue: (id: string) => Promise<{ error: string | null }>
   cancelInvite: (id: string) => Promise<void>
 }
 
@@ -294,11 +302,15 @@ export function OrgDataProvider({
         .eq('org_id', id).eq('is_active', true)
         .order('expiry_date', { ascending: true, nullsFirst: false }),
 
+      // Not filtered by is_active/archived_at/deleted_at — the maintenance
+      // page needs archived and recently-deleted issues too, and splits
+      // kanban / Archived / Deleted client-side from this one fetch.
       sb.from('issues')
         .select(`id, title, description, source, priority, status,
           reported_date, scheduled_date, estimated_cost,
-          property_id, unit_id, properties ( name ), units ( unit_ref )`)
-        .eq('org_id', id).eq('is_active', true).order('reported_date', { ascending: false }),
+          property_id, unit_id, properties ( name ), units ( unit_ref ),
+          is_active, archived_at, deleted_at`)
+        .eq('org_id', id).order('reported_date', { ascending: false }),
 
       sb.from('profiles')
         .select('id, first_name, last_name, is_active, created_at, roles ( name, label )')
@@ -448,8 +460,9 @@ export function OrgDataProvider({
       .from('issues')
       .select(`id, title, description, source, priority, status,
         reported_date, scheduled_date, estimated_cost,
-        property_id, unit_id, properties ( name ), units ( unit_ref )`)
-      .eq('org_id', orgId).eq('is_active', true).order('reported_date', { ascending: false })
+        property_id, unit_id, properties ( name ), units ( unit_ref ),
+        is_active, archived_at, deleted_at`)
+      .eq('org_id', orgId).order('reported_date', { ascending: false })
     setIssues((data as unknown as IssueRow[]) ?? [])
   }, [orgId])
 
@@ -469,6 +482,32 @@ export function OrgDataProvider({
   const updateIssueStatus = useCallback(async (id: string, status: string) => {
     setIssues(prev => prev.map(i => i.id === id ? { ...i, status } : i))
     await createClient().from('issues').update({ status }).eq('id', id)
+  }, [])
+
+  const archiveIssue = useCallback(async (id: string) => {
+    const now = new Date().toISOString()
+    setIssues(prev => prev.map(i => i.id === id ? { ...i, archived_at: now } : i))
+    await createClient().from('issues').update({ archived_at: now }).eq('id', id)
+  }, [])
+
+  const deleteIssue = useCallback(async (id: string) => {
+    const now = new Date().toISOString()
+    setIssues(prev => prev.map(i => i.id === id ? { ...i, is_active: false, deleted_at: now } : i))
+    await createClient().from('issues').update({ is_active: false, deleted_at: now }).eq('id', id)
+  }, [])
+
+  const restoreIssue = useCallback(async (id: string) => {
+    setIssues(prev => prev.map(i => i.id === id ? { ...i, is_active: true, archived_at: null, deleted_at: null } : i))
+    await createClient().from('issues').update({ is_active: true, archived_at: null, deleted_at: null }).eq('id', id)
+  }, [])
+
+  // Permanent delete can fail (23503) if a work_order still references this
+  // issue — work_orders.issue_id is ON DELETE RESTRICT. Caller shows the error.
+  const permanentlyDeleteIssue = useCallback(async (id: string): Promise<{ error: string | null }> => {
+    const { error } = await createClient().from('issues').delete().eq('id', id)
+    if (error) return { error: friendlyError(error) }
+    setIssues(prev => prev.filter(i => i.id !== id))
+    return { error: null }
   }, [])
 
   const cancelInvite = useCallback(async (id: string) => {
@@ -495,7 +534,7 @@ export function OrgDataProvider({
       properties, propertyTypes, tenants, tenancies, charges, certs, issues, members, invitations, roles,
       loading,
       refreshProperties, refreshTenancies, refreshTenants, refreshCharges, refreshCerts, refreshIssues, refreshTeam,
-      updateIssueStatus, cancelInvite,
+      updateIssueStatus, archiveIssue, deleteIssue, restoreIssue, permanentlyDeleteIssue, cancelInvite,
     }}>
       {/* Loading screen sits as a fixed overlay so children always mount,
           React hooks in child components are never broken by a conditional tree. */}

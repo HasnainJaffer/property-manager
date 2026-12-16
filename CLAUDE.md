@@ -35,7 +35,7 @@ Two domains, one Vercel project: `middleware.ts` checks the hostname and rewrite
 14. Naming: `snake_case` plural tables, `idx_[table]_[col]`, `trg_[table]_[action]`. RLS SELECT pattern: `USING (org_id IN (SELECT get_my_org_ids()))`.
 15. **Never chain `.select()` after `.insert()`** — RLS is applied to the `RETURNING` clause before the row commits, so it fails. Insert, then refetch.
 16. Nested-join typing needs a double assertion: `invite.organisations as unknown as { name: string } | null`.
-17. Migrations `001`–`013` are applied. Never edit an applied migration; add sequentially.
+17. Migrations `001`–`018` are applied. Never edit an applied migration; add sequentially.
 18. `delete_account_cascade` (migration 013) owns FK deletion order and returns orphaned member IDs. Change the function, never write ad-hoc cascade deletes. Non-owner deletion skips it and relies on `profiles.user_id → auth.users ON DELETE CASCADE`.
 
 ## Auth

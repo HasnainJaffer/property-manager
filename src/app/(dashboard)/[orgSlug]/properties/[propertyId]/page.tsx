@@ -851,7 +851,9 @@ export default function PropertyDetailPage() {
     : null
 
   const propertyCerts  = property ? certs.filter(c => c.property_id === property.id) : []
-  const propertyIssues = property ? issues.filter(i => i.property_id === property.id) : []
+  const propertyIssues = property
+    ? issues.filter(i => i.property_id === property.id && i.is_active && !i.archived_at)
+    : []
 
   const backLink = (
     <Link

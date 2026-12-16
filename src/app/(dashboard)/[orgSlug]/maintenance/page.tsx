@@ -7,7 +7,10 @@ import {
   type DragStartEvent, type DragEndEvent,
 } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
-import { IconX, IconChevronDown, IconPlus } from '@tabler/icons-react'
+import {
+  IconX, IconChevronDown, IconPlus, IconDotsVertical,
+  IconArchive, IconTrash, IconArrowBackUp, IconAlertTriangle,
+} from '@tabler/icons-react'
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import { createClient } from '@/lib/supabase/client'
@@ -179,15 +182,107 @@ function StatusDropdown({
   )
 }
 
+// ─── Issue actions menu (desktop — replaces the Move dropdown now that ────────
+// cards can be dragged between columns) ────────────────────────────────────────
+
+function IssueActionsMenu({
+  issueId,
+  onArchive,
+  onDelete,
+}: {
+  issueId: string
+  onArchive: (id: string) => void
+  onDelete: (id: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [open])
+
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button
+        onClick={e => { e.stopPropagation(); setOpen(o => !o) }}
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          width: 22, height: 22, borderRadius: 6,
+          border: '1px solid var(--border)',
+          background: 'var(--surface-2)',
+          color: 'var(--text-dim)', cursor: 'pointer',
+          transition: 'border-color .15s',
+        }}
+        onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--border-2)')}
+        onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--border)')}
+      >
+        <IconDotsVertical size={13} strokeWidth={2} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.97 }}
+            transition={{ duration: 0.1 }}
+            style={{
+              position: 'absolute', top: '100%', right: 0, marginTop: 4, zIndex: 40,
+              background: 'var(--surface)', border: '1px solid var(--border-2)',
+              borderRadius: 10, overflow: 'hidden', minWidth: 140,
+              boxShadow: '0 8px 24px -4px rgba(0,0,0,0.4)',
+            }}
+          >
+            <button
+              onClick={e => { e.stopPropagation(); onArchive(issueId); setOpen(false) }}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 7, width: '100%', textAlign: 'left',
+                padding: '8px 12px', fontSize: 12, color: 'var(--text-dim)',
+                background: 'transparent', border: 'none', cursor: 'pointer',
+                transition: 'background .1s, color .1s',
+              }}
+              onMouseEnter={e => { e.currentTarget.style.background = 'var(--surface-2)'; e.currentTarget.style.color = 'var(--text)' }}
+              onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-dim)' }}
+            >
+              <IconArchive size={13} strokeWidth={1.75} />
+              Archive
+            </button>
+            <button
+              onClick={e => { e.stopPropagation(); onDelete(issueId); setOpen(false) }}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 7, width: '100%', textAlign: 'left',
+                padding: '8px 12px', fontSize: 12, color: 'var(--rose)',
+                background: 'transparent', border: 'none', cursor: 'pointer',
+                transition: 'background .1s',
+              }}
+              onMouseEnter={e => (e.currentTarget.style.background = 'rgba(244,63,94,0.08)')}
+              onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+            >
+              <IconTrash size={13} strokeWidth={1.75} />
+              Delete
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
 // ─── Issue card ───────────────────────────────────────────────────────────────
 
 function IssueCardVisual({
   issue,
-  onStatusChange,
+  onArchive,
+  onDelete,
   dragging,
 }: {
   issue: IssueRow
-  onStatusChange: (id: string, status: string) => void
+  onArchive?: (id: string) => void
+  onDelete?: (id: string) => void
   dragging?: boolean
 }) {
   const accent = priorityAccent(issue.priority)
@@ -250,7 +345,9 @@ function IssueCardVisual({
             {fmtDate(issue.reported_date)}
           </span>
         </div>
-        <StatusDropdown issueId={issue.id} current={issue.status} onChange={onStatusChange} />
+        {onArchive && onDelete && (
+          <IssueActionsMenu issueId={issue.id} onArchive={onArchive} onDelete={onDelete} />
+        )}
       </div>
 
       {issue.estimated_cost != null && (
@@ -270,10 +367,12 @@ function IssueCardVisual({
 // Framer Motion's own transform usage on the card's layout animation).
 function IssueCard({
   issue,
-  onStatusChange,
+  onArchive,
+  onDelete,
 }: {
   issue: IssueRow
-  onStatusChange: (id: string, status: string) => void
+  onArchive: (id: string) => void
+  onDelete: (id: string) => void
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: issue.id })
 
@@ -288,7 +387,7 @@ function IssueCard({
         touchAction: 'none',
       }}
     >
-      <IssueCardVisual issue={issue} onStatusChange={onStatusChange} />
+      <IssueCardVisual issue={issue} onArchive={onArchive} onDelete={onDelete} />
     </div>
   )
 }
@@ -354,11 +453,13 @@ function MobileIssueCard({
 function KanbanColumn({
   col,
   issues,
-  onStatusChange,
+  onArchive,
+  onDelete,
 }: {
   col: typeof COLUMNS[number]
   issues: IssueRow[]
-  onStatusChange: (id: string, status: string) => void
+  onArchive: (id: string) => void
+  onDelete: (id: string) => void
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.key })
 
@@ -412,7 +513,7 @@ function KanbanColumn({
           </div>
         ) : (
           issues.map(issue => (
-            <IssueCard key={issue.id} issue={issue} onStatusChange={onStatusChange} />
+            <IssueCard key={issue.id} issue={issue} onArchive={onArchive} onDelete={onDelete} />
           ))
         )}
       </motion.div>
@@ -656,13 +757,168 @@ function LogIssueModal({
   )
 }
 
+// ─── Archived / Deleted panel ─────────────────────────────────────────────────
+// Shared between both views — Deleted additionally offers a confirm-gated
+// permanent delete (click once to arm, again to confirm).
+
+function IssueListPanel({
+  title,
+  emptyLabel,
+  issues,
+  allowPermanentDelete,
+  onClose,
+  onRestore,
+  onPermanentDelete,
+}: {
+  title: string
+  emptyLabel: string
+  issues: IssueRow[]
+  allowPermanentDelete?: boolean
+  onClose: () => void
+  onRestore: (id: string) => void
+  onPermanentDelete?: (id: string) => Promise<{ error: string | null }>
+}) {
+  const [confirmingId, setConfirmingId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function handlePermanentDeleteClick(id: string) {
+    if (confirmingId !== id) { setConfirmingId(id); setError(null); return }
+    setConfirmingId(null)
+    const result = await onPermanentDelete?.(id)
+    if (result?.error) setError(result.error)
+  }
+
+  return (
+    <div className="crystal-modal-overlay" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        style={{ position: 'absolute', inset: 0 }}
+        onClick={onClose}
+      />
+      <motion.div
+        initial={{ opacity: 0, scale: 0.97, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97 }}
+        transition={{ duration: 0.15 }}
+        className="crystal-modal crystal-scroll"
+        style={{ position: 'relative', width: '100%', maxWidth: 520, maxHeight: '80vh', overflowY: 'auto' }}
+      >
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '16px 20px', borderBottom: '1px solid var(--border)',
+          position: 'sticky', top: 0, background: 'var(--bg)', zIndex: 1,
+        }}>
+          <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>
+            {title}
+          </h2>
+          <button
+            onClick={onClose}
+            style={{
+              width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              borderRadius: 7, border: '1px solid var(--border)', background: 'var(--surface)',
+              color: 'var(--text-dim)', cursor: 'pointer',
+            }}
+          >
+            <IconX size={14} strokeWidth={2} />
+          </button>
+        </div>
+
+        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {error && (
+            <p style={{
+              fontSize: 11, color: 'var(--rose)', padding: '8px 12px',
+              background: 'rgba(244,63,94,0.08)', border: '1px solid rgba(244,63,94,0.2)',
+              borderRadius: 8, margin: 0,
+            }}>
+              {error}
+            </p>
+          )}
+
+          {issues.length === 0 ? (
+            <div style={{ border: '1px dashed var(--border)', borderRadius: 10, padding: '36px 16px', textAlign: 'center' }}>
+              <p style={{ fontSize: 12, color: 'var(--text-mute)', margin: 0 }}>{emptyLabel}</p>
+            </div>
+          ) : (
+            issues.map(issue => (
+              <div
+                key={issue.id}
+                style={{
+                  background: 'var(--surface)', border: '1px solid var(--border)',
+                  borderLeft: `3px solid ${priorityAccent(issue.priority)}`,
+                  borderRadius: 10, padding: '11px 12px',
+                }}
+              >
+                <p style={{ margin: 0, fontSize: 12.5, fontWeight: 500, color: 'var(--text)', lineHeight: 1.35 }}>
+                  {issue.title}
+                </p>
+                {issue.properties?.name && (
+                  <p style={{ margin: '4px 0 0', fontSize: 11, color: 'var(--text-dim)' }}>
+                    {issue.properties.name}
+                    {issue.units?.unit_ref && (
+                      <span style={{ color: 'var(--text-mute)', marginLeft: 4 }}>· {issue.units.unit_ref}</span>
+                    )}
+                  </p>
+                )}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <PriorityBadge priority={issue.priority} />
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: 'var(--text-mute)' }}>
+                      {fmtDate(issue.reported_date)}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <button
+                      onClick={() => onRestore(issue.id)}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 5,
+                        padding: '4px 9px', borderRadius: 6,
+                        border: '1px solid var(--border)', background: 'var(--surface-2)',
+                        color: 'var(--text-dim)', fontSize: 10.5, cursor: 'pointer',
+                      }}
+                    >
+                      <IconArrowBackUp size={12} strokeWidth={1.75} />
+                      Restore
+                    </button>
+                    {allowPermanentDelete && (
+                      <button
+                        onClick={() => handlePermanentDeleteClick(issue.id)}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: 5,
+                          padding: '4px 9px', borderRadius: 6,
+                          border: confirmingId === issue.id ? '1px solid var(--rose)' : '1px solid var(--border)',
+                          background: confirmingId === issue.id ? 'rgba(244,63,94,0.1)' : 'var(--surface-2)',
+                          color: 'var(--rose)', fontSize: 10.5, cursor: 'pointer',
+                        }}
+                      >
+                        {confirmingId === issue.id ? <IconAlertTriangle size={12} strokeWidth={1.75} /> : <IconTrash size={12} strokeWidth={1.75} />}
+                        {confirmingId === issue.id ? 'Confirm delete?' : 'Delete permanently'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </motion.div>
+    </div>
+  )
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function MaintenancePage() {
-  const { orgId, issues, properties: ctxProperties, loading, refreshIssues, updateIssueStatus } = useOrgData()
+  const {
+    orgId, issues, properties: ctxProperties, loading, refreshIssues,
+    updateIssueStatus, archiveIssue, deleteIssue, restoreIssue, permanentlyDeleteIssue,
+  } = useOrgData()
   const [showModal,    setShowModal]    = useState(false)
   const [selectedTab,  setSelectedTab]  = useState('open')
   const [activeIssueId, setActiveIssueId] = useState<string | null>(null)
+  const [showArchived, setShowArchived] = useState(false)
+  const [showDeleted,  setShowDeleted]  = useState(false)
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
 
@@ -688,15 +944,23 @@ export default function MaintenancePage() {
   }))
 
   const handleStatusChange = updateIssueStatus
+  const handleArchive = archiveIssue
+  const handleDelete  = deleteIssue
 
-  const openCount   = issues.filter(i => i.status === 'open').length
-  const urgentCount = issues.filter(i => i.priority === 'emergency' || i.priority === 'urgent').length
+  // Archived/deleted issues are excluded from the kanban and mobile tabs,
+  // and shown instead in the Archived / Deleted panels below.
+  const activeIssues   = issues.filter(i => i.is_active && !i.archived_at)
+  const archivedIssues = issues.filter(i => i.is_active && i.archived_at)
+  const deletedIssues  = issues.filter(i => !i.is_active)
+
+  const openCount   = activeIssues.filter(i => i.status === 'open').length
+  const urgentCount = activeIssues.filter(i => i.priority === 'emergency' || i.priority === 'urgent').length
   const subtitle    = loading
     ? <Skeleton width={170} height={12} style={{ display: 'inline-block', verticalAlign: 'text-bottom' }} />
-    : `${issues.length} issue${issues.length !== 1 ? 's' : ''} · ${openCount} open${urgentCount > 0 ? ` · ${urgentCount} urgent` : ''}`
+    : `${activeIssues.length} issue${activeIssues.length !== 1 ? 's' : ''} · ${openCount} open${urgentCount > 0 ? ` · ${urgentCount} urgent` : ''}`
 
   const issuesByColumn = COLUMNS.reduce<Record<string, IssueRow[]>>((acc, col) => {
-    acc[col.key] = issues.filter(i => i.status === col.key)
+    acc[col.key] = activeIssues.filter(i => i.status === col.key)
     return acc
   }, {})
 
@@ -711,6 +975,42 @@ export default function MaintenancePage() {
         hideActionOnMobile
       >
         <PageWrapper>
+
+          {/* Archived / Deleted — not loading-gated, counts just read 0 while loading */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 14 }}>
+            <button
+              type="button"
+              onClick={() => setShowArchived(true)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 6,
+                padding: '6px 11px', borderRadius: 8,
+                border: '1px solid var(--border)', background: 'var(--surface)',
+                color: 'var(--text-dim)', fontSize: 12, cursor: 'pointer',
+                transition: 'border-color .15s, color .15s',
+              }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--border-2)'; e.currentTarget.style.color = 'var(--text)' }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.color = 'var(--text-dim)' }}
+            >
+              <IconArchive size={13} strokeWidth={1.75} />
+              Archived{archivedIssues.length > 0 && ` (${archivedIssues.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowDeleted(true)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 6,
+                padding: '6px 11px', borderRadius: 8,
+                border: '1px solid var(--border)', background: 'var(--surface)',
+                color: 'var(--text-dim)', fontSize: 12, cursor: 'pointer',
+                transition: 'border-color .15s, color .15s',
+              }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--border-2)'; e.currentTarget.style.color = 'var(--text)' }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.color = 'var(--text-dim)' }}
+            >
+              <IconTrash size={13} strokeWidth={1.75} />
+              Deleted{deletedIssues.length > 0 && ` (${deletedIssues.length})`}
+            </button>
+          </div>
 
           {loading ? (
             <>
@@ -811,7 +1111,8 @@ export default function MaintenancePage() {
                       key={col.key}
                       col={col}
                       issues={issuesByColumn[col.key] ?? []}
-                      onStatusChange={handleStatusChange}
+                      onArchive={handleArchive}
+                      onDelete={handleDelete}
                     />
                   ))}
                 </div>
@@ -821,7 +1122,7 @@ export default function MaintenancePage() {
                     aim at a stale rect before the status update lands. */}
                 <DragOverlay dropAnimation={null}>
                   {activeIssue && (
-                    <IssueCardVisual issue={activeIssue} onStatusChange={() => {}} dragging />
+                    <IssueCardVisual issue={activeIssue} dragging />
                   )}
                 </DragOverlay>
               </DndContext>
@@ -965,6 +1266,32 @@ export default function MaintenancePage() {
             properties={properties}
             onClose={() => setShowModal(false)}
             onLogged={() => { setShowModal(false); refreshIssues() }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showArchived && (
+          <IssueListPanel
+            title="Archived issues"
+            emptyLabel="No archived issues"
+            issues={archivedIssues}
+            onClose={() => setShowArchived(false)}
+            onRestore={restoreIssue}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showDeleted && (
+          <IssueListPanel
+            title="Recently deleted"
+            emptyLabel="Nothing in the trash"
+            issues={deletedIssues}
+            allowPermanentDelete
+            onClose={() => setShowDeleted(false)}
+            onRestore={restoreIssue}
+            onPermanentDelete={permanentlyDeleteIssue}
           />
         )}
       </AnimatePresence>
