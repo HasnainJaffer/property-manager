@@ -34,8 +34,13 @@ async function check(limiter: Ratelimit | null, label: string, ip: string) {
     return { success: true, remaining: Infinity }
   }
 
-  const { success, remaining } = await limiter.limit(ip)
-  return { success, remaining }
+  try {
+    const { success, remaining } = await limiter.limit(ip)
+    return { success, remaining }
+  } catch (err) {
+    console.error(`Upstash unreachable — ${label} rate limiting disabled for this request`, err)
+    return { success: true, remaining: Infinity }
+  }
 }
 
 export function checkSignupRateLimit(ip: string) {
