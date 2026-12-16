@@ -7,7 +7,7 @@ import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
 import { createClient } from '@/lib/supabase/client'
 import { friendlyError } from '@/lib/format-error'
-import { useOrgData, type ChargeRow } from '@/lib/org-data-context'
+import { useOrgData, type ChargeRow, type PaymentRow } from '@/lib/org-data-context'
 import CrystalSelect from '@/components/ui/CrystalSelect'
 import CrystalDatePicker from '@/components/ui/CrystalDatePicker'
 import Skeleton from '@/components/ui/Skeleton'
@@ -111,6 +111,10 @@ function computeAllocations(charges: OutstandingCharge[], paymentAmount: number)
 
 function chargeTypeLabel(type: string): string {
   return CHARGE_TYPE_OPTIONS.find(o => o.value === type)?.label ?? type
+}
+
+function paymentMethodLabel(method: string): string {
+  return PAYMENT_METHOD_OPTIONS.find(o => o.value === method)?.label ?? method
 }
 
 function buildMonthSummaries(rows: { due_date: string; amount: number; paid_amount: number }[]): MonthSummary[] {
@@ -743,6 +747,243 @@ function RecordPaymentModal({ orgId, tenancies, onClose, onRecorded }: {
   )
 }
 
+// ─── Charge Detail Modal ──────────────────────────────────────────────────────
+// Opened by clicking a charge row/card. Shows the full picture for that one
+// charge and offers two settlement shortcuts that skip the tenancy-picker in
+// RecordPaymentModal, since we already know exactly which charge this is.
+
+function ChargeDetailModal({
+  charge,
+  orgId,
+  payments,
+  onClose,
+  onUpdated,
+}: {
+  charge: ChargeRow
+  orgId: string
+  payments: PaymentRow[]
+  onClose: () => void
+  onUpdated: () => void
+}) {
+  const balance   = charge.amount - charge.paid_amount
+  const tenancyId = charge.tenancies?.id ?? null
+  const canSettle = tenancyId !== null && balance > 0 && charge.status !== 'waived' && charge.status !== 'cancelled'
+
+  const history = payments
+    .flatMap(p => p.payment_allocations
+      .filter(a => a.charge_id === charge.id)
+      .map(a => ({ date: p.payment_date, method: p.payment_method, reference: p.reference, amount: a.amount_allocated })))
+    .sort((a, b) => b.date.localeCompare(a.date))
+
+  const [partialAmount, setPartialAmount] = useState('')
+  const [savingFull,    setSavingFull]    = useState(false)
+  const [savingPartial, setSavingPartial] = useState(false)
+  const [error,         setError]         = useState<string | null>(null)
+
+  async function recordPayment(amount: number, notes: string | null): Promise<boolean> {
+    if (!tenancyId) return false
+    setError(null)
+    const supabase = createClient()
+
+    const { data: payment, error: payErr } = await supabase
+      .from('payments')
+      .insert({
+        org_id: orgId, tenancy_id: tenancyId, amount,
+        payment_date: new Date().toISOString().slice(0, 10),
+        payment_method: 'bank_transfer', notes,
+      })
+      .select('id')
+      .single()
+
+    if (payErr || !payment) {
+      setError(payErr ? friendlyError(payErr) : 'Failed to record payment. Please try again.')
+      return false
+    }
+
+    const { error: allocErr } = await supabase
+      .from('payment_allocations')
+      .insert({ payment_id: payment.id, charge_id: charge.id, amount_allocated: amount })
+
+    if (allocErr) { setError(friendlyError(allocErr)); return false }
+    return true
+  }
+
+  async function handleMarkFullyPaid() {
+    setSavingFull(true)
+    const ok = await recordPayment(balance, 'Marked fully paid (quick action)')
+    setSavingFull(false)
+    if (ok) onUpdated()
+  }
+
+  async function handleAddPartial(e: React.FormEvent) {
+    e.preventDefault()
+    const amt = parseFloat(partialAmount)
+    if (!amt || amt <= 0) { setError('Enter an amount greater than £0.'); return }
+    if (amt > balance) { setError(`This exceeds the remaining balance of ${fmtGBP(balance)}.`); return }
+    setSavingPartial(true)
+    const ok = await recordPayment(amt, null)
+    setSavingPartial(false)
+    if (ok) onUpdated()
+  }
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <motion.div
+        className="crystal-modal-overlay"
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        onClick={onClose}
+      />
+      <motion.div
+        className="crystal-modal crystal-scroll"
+        initial={{ opacity: 0, scale: 0.97, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97 }}
+        transition={{ duration: 0.16 }}
+        style={{ position: 'relative', width: '100%', maxWidth: 440, maxHeight: '90vh', overflowY: 'auto' }}
+      >
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '16px 20px', borderBottom: '1px solid var(--border)',
+          position: 'sticky', top: 0, background: 'var(--bg)', zIndex: 1,
+        }}>
+          <div>
+            <h2 style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', margin: 0 }}>
+              {chargeTypeLabel(charge.charge_type)}
+            </h2>
+            <p style={{ fontSize: 11.5, color: 'var(--text-dim)', margin: '2px 0 0' }}>
+              {leadTenantName(charge)} · {propertyUnit(charge)}
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            style={{
+              width: 28, height: 28, borderRadius: 7, border: 'none', background: 'transparent',
+              color: 'var(--text-mute)', cursor: 'pointer', flexShrink: 0,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'color .15s, background .15s',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.color = 'var(--text)'; e.currentTarget.style.background = 'var(--surface-2)' }}
+            onMouseLeave={e => { e.currentTarget.style.color = 'var(--text-mute)'; e.currentTarget.style.background = 'transparent' }}
+          >
+            <IconX size={15} strokeWidth={1.75} />
+          </button>
+        </div>
+
+        <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {charge.description && (
+            <p style={{ fontSize: 12.5, color: 'var(--text-dim)', margin: 0 }}>{charge.description}</p>
+          )}
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <p style={{ fontSize: 10, color: 'var(--text-mute)', marginBottom: 3 }}>Due</p>
+              <p style={{ fontSize: 13, fontFamily: 'var(--font-mono)', color: 'var(--text)' }}>{fmtDate(charge.due_date)}</p>
+            </div>
+            <StatusBadge status={charge.status} />
+          </div>
+
+          <div style={{
+            display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8,
+            padding: '12px 0', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)',
+          }}>
+            <div>
+              <p style={{ fontSize: 10, color: 'var(--text-mute)', marginBottom: 3 }}>Amount</p>
+              <p style={{ fontSize: 15, fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--text)' }}>{fmtGBP(charge.amount)}</p>
+            </div>
+            <div>
+              <p style={{ fontSize: 10, color: 'var(--text-mute)', marginBottom: 3 }}>Paid</p>
+              <p style={{ fontSize: 15, fontWeight: 600, fontFamily: 'var(--font-mono)', color: 'var(--mint)' }}>{fmtGBP(charge.paid_amount)}</p>
+            </div>
+            <div>
+              <p style={{ fontSize: 10, color: 'var(--text-mute)', marginBottom: 3 }}>Balance</p>
+              <p style={{ fontSize: 15, fontWeight: 600, fontFamily: 'var(--font-mono)', color: balance > 0 ? 'var(--rose)' : 'var(--text-mute)' }}>
+                {balance > 0 ? fmtGBP(balance) : '—'}
+              </p>
+            </div>
+          </div>
+
+          {error && (
+            <p style={{ fontSize: 12, padding: '8px 12px', borderRadius: 8, background: 'rgba(251,113,133,0.08)', border: '1px solid rgba(251,113,133,0.25)', color: 'var(--rose)', margin: 0 }}>
+              {error}
+            </p>
+          )}
+
+          {canSettle ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button
+                type="button"
+                onClick={handleMarkFullyPaid}
+                disabled={savingFull || savingPartial}
+                style={{
+                  width: '100%', padding: '9px 0', borderRadius: 9, border: 'none', cursor: 'pointer',
+                  background: 'linear-gradient(180deg, var(--mint), var(--cyan))',
+                  color: '#06241c', fontSize: 13, fontWeight: 600,
+                  opacity: savingFull || savingPartial ? 0.6 : 1, transition: 'opacity .15s',
+                }}
+              >
+                {savingFull ? 'Marking paid…' : `Mark fully paid — ${fmtGBP(balance)}`}
+              </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+                <span style={{ fontSize: 10, color: 'var(--text-mute)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>or add part payment</span>
+                <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+              </div>
+
+              <form onSubmit={handleAddPartial} style={{ display: 'flex', gap: 8 }}>
+                <div style={{ position: 'relative', flex: 1 }}>
+                  <span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 12, color: 'var(--text-mute)', pointerEvents: 'none' }}>£</span>
+                  <input
+                    type="number" min="0.01" step="0.01" max={balance}
+                    value={partialAmount} onChange={e => setPartialAmount(e.target.value)}
+                    placeholder={balance.toFixed(2)}
+                    className="crystal-input" style={{ paddingLeft: 22 }}
+                  />
+                </div>
+                <button
+                  type="submit" disabled={savingFull || savingPartial}
+                  style={{
+                    padding: '7px 16px', borderRadius: 8, fontSize: 13, fontWeight: 500,
+                    background: 'var(--surface-2)', border: '1px solid var(--border-2)', color: 'var(--text)',
+                    cursor: 'pointer', opacity: savingFull || savingPartial ? 0.6 : 1, transition: 'opacity .15s',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {savingPartial ? 'Adding…' : 'Add payment'}
+                </button>
+              </form>
+            </div>
+          ) : balance <= 0 ? (
+            <p style={{ fontSize: 12.5, color: 'var(--mint)', margin: 0 }}>This charge is fully settled.</p>
+          ) : (
+            <p style={{ fontSize: 12.5, color: 'var(--text-dim)', margin: 0 }}>
+              {tenancyId === null ? 'No tenancy linked to this charge — cannot record a payment.' : `This charge is ${charge.status} — no payment can be recorded against it.`}
+            </p>
+          )}
+
+          {history.length > 0 && (
+            <div>
+              <p style={{ fontSize: 10, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-mute)', marginBottom: 8 }}>
+                Payment history
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {history.map((h, i) => (
+                  <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 }}>
+                    <span style={{ color: 'var(--text-dim)' }}>
+                      {fmtDate(h.date)} · {paymentMethodLabel(h.method)}
+                      {h.reference && <span style={{ color: 'var(--text-mute)' }}> · {h.reference}</span>}
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text)', whiteSpace: 'nowrap' }}>{fmtGBP(h.amount)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </motion.div>
+    </div>
+  )
+}
+
 function ModalField({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -757,12 +998,13 @@ function ModalField({ label, required, children }: { label: string; required?: b
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function RentPage() {
-  const { orgId, charges: allCharges, tenancies, loading, refreshCharges } = useOrgData()
+  const { orgId, charges: allCharges, payments, tenancies, loading, refreshCharges, refreshPayments } = useOrgData()
 
   const now = new Date()
   const [monthOffset,    setMonthOffset]    = useState(0)
   const [showModal,      setShowModal]      = useState(false)
   const [showAddCharge,  setShowAddCharge]  = useState(false)
+  const [selectedCharge, setSelectedCharge] = useState<ChargeRow | null>(null)
 
   // Compute selected year/month from offset
   const targetDate = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1)
@@ -1079,7 +1321,8 @@ export default function RentPage() {
                           key={c.id}
                           variants={rowAnim}
                           className="crystal-table-row"
-                          style={{ borderBottom: i < charges.length - 1 ? '1px solid var(--border)' : 'none' }}
+                          onClick={() => setSelectedCharge(c)}
+                          style={{ borderBottom: i < charges.length - 1 ? '1px solid var(--border)' : 'none', cursor: 'pointer' }}
                         >
                           <td style={{ ...tdBase, fontWeight: 500, color: 'var(--text)', whiteSpace: 'nowrap' }}>
                             {leadTenantName(c)}
@@ -1119,7 +1362,8 @@ export default function RentPage() {
                   const balance = c.amount - c.paid_amount
                   return (
                     <motion.div key={c.id} variants={rowAnim}
-                      style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 14 }}>
+                      onClick={() => setSelectedCharge(c)}
+                      style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 14, padding: 14, cursor: 'pointer' }}>
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 }}>
                         <div>
                           <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', marginBottom: 2 }}>{leadTenantName(c)}</p>
@@ -1206,6 +1450,18 @@ export default function RentPage() {
             tenancies={activeTenancies}
             onClose={() => setShowAddCharge(false)}
             onAdded={() => { setShowAddCharge(false); refreshCharges() }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {selectedCharge && orgId && (
+          <ChargeDetailModal
+            charge={selectedCharge}
+            orgId={orgId}
+            payments={payments}
+            onClose={() => setSelectedCharge(null)}
+            onUpdated={() => { setSelectedCharge(null); refreshCharges(); refreshPayments() }}
           />
         )}
       </AnimatePresence>

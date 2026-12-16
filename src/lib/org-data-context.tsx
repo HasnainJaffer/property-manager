@@ -107,6 +107,15 @@ export interface ChargeRow {
   } | null
 }
 
+export interface PaymentRow {
+  id: string
+  payment_date: string
+  payment_method: string
+  reference: string | null
+  notes: string | null
+  payment_allocations: Array<{ id: string; charge_id: string; amount_allocated: number }>
+}
+
 export interface CertRow {
   id: string
   certificate_type: string
@@ -182,6 +191,7 @@ interface OrgContextValue {
   tenants: TenantRow[]
   tenancies: TenancyRow[]
   charges: ChargeRow[]
+  payments: PaymentRow[]
   certs: CertRow[]
   issues: IssueRow[]
   members: MemberRow[]
@@ -193,6 +203,7 @@ interface OrgContextValue {
   refreshTenancies: () => Promise<void>
   refreshTenants: () => Promise<void>
   refreshCharges: () => Promise<void>
+  refreshPayments: () => Promise<void>
   refreshCerts: () => Promise<void>
   refreshIssues: () => Promise<void>
   refreshTeam: () => Promise<void>
@@ -234,6 +245,7 @@ export function OrgDataProvider({
   const [tenants,     setTenants]     = useState<TenantRow[]>([])
   const [tenancies,   setTenancies]   = useState<TenancyRow[]>([])
   const [charges,     setCharges]     = useState<ChargeRow[]>([])
+  const [payments,    setPayments]    = useState<PaymentRow[]>([])
   const [certs,       setCerts]       = useState<CertRow[]>([])
   const [issues,      setIssues]      = useState<IssueRow[]>([])
   const [members,     setMembers]     = useState<MemberRow[]>([])
@@ -258,6 +270,7 @@ export function OrgDataProvider({
       { data: tenantData },
       { data: tenancyData },
       { data: chargeData },
+      { data: paymentData },
       { data: certData },
       { data: issueData },
       { data: memberData },
@@ -296,6 +309,15 @@ export function OrgDataProvider({
         .gte('due_date', chargeStart).lte('due_date', chargeEnd)
         .neq('status', 'waived').order('due_date', { ascending: true }),
 
+      // Windowed the same way as charges — a charge's payment history is
+      // only ever looked up within that same 12-month range.
+      sb.from('payments')
+        .select(`id, payment_date, payment_method, reference, notes,
+          payment_allocations ( id, charge_id, amount_allocated )`)
+        .eq('org_id', id)
+        .gte('payment_date', chargeStart).lte('payment_date', chargeEnd)
+        .order('payment_date', { ascending: false }),
+
       sb.from('certificates')
         .select(`id, certificate_type, issued_date, expiry_date, status,
           reference_number, notes, property_id, unit_id, properties ( name ), units ( unit_ref )`)
@@ -328,6 +350,7 @@ export function OrgDataProvider({
     setTenants((tenantData   as unknown as TenantRow[])    ?? [])
     setTenancies((tenancyData as unknown as TenancyRow[])  ?? [])
     setCharges((chargeData   as unknown as ChargeRow[])    ?? [])
+    setPayments((paymentData as unknown as PaymentRow[])   ?? [])
     setCerts((certData       as unknown as CertRow[])      ?? [])
     setIssues((issueData     as unknown as IssueRow[])     ?? [])
     setMembers((memberData   as unknown as MemberRow[])    ?? [])
@@ -443,6 +466,18 @@ export function OrgDataProvider({
     setCharges((data as unknown as ChargeRow[]) ?? [])
   }, [orgId, chargeStart, chargeEnd])
 
+  const refreshPayments = useCallback(async () => {
+    if (!orgId) return
+    const { data } = await createClient()
+      .from('payments')
+      .select(`id, payment_date, payment_method, reference, notes,
+        payment_allocations ( id, charge_id, amount_allocated )`)
+      .eq('org_id', orgId)
+      .gte('payment_date', chargeStart).lte('payment_date', chargeEnd)
+      .order('payment_date', { ascending: false })
+    setPayments((data as unknown as PaymentRow[]) ?? [])
+  }, [orgId, chargeStart, chargeEnd])
+
   const refreshCerts = useCallback(async () => {
     if (!orgId) return
     const { data } = await createClient()
@@ -531,9 +566,9 @@ export function OrgDataProvider({
   return (
     <OrgDataContext.Provider value={{
       orgId, orgSlug, orgName, orgTypeLabel, currentUser,
-      properties, propertyTypes, tenants, tenancies, charges, certs, issues, members, invitations, roles,
+      properties, propertyTypes, tenants, tenancies, charges, payments, certs, issues, members, invitations, roles,
       loading,
-      refreshProperties, refreshTenancies, refreshTenants, refreshCharges, refreshCerts, refreshIssues, refreshTeam,
+      refreshProperties, refreshTenancies, refreshTenants, refreshCharges, refreshPayments, refreshCerts, refreshIssues, refreshTeam,
       updateIssueStatus, archiveIssue, deleteIssue, restoreIssue, permanentlyDeleteIssue, cancelInvite,
     }}>
       {/* Loading screen sits as a fixed overlay so children always mount,
