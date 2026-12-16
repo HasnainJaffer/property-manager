@@ -2,6 +2,11 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import {
+  DndContext, DragOverlay, PointerSensor, useSensor, useSensors, useDraggable, useDroppable,
+  type DragStartEvent, type DragEndEvent,
+} from '@dnd-kit/core'
+import { CSS } from '@dnd-kit/utilities'
 import { IconX, IconChevronDown, IconPlus } from '@tabler/icons-react'
 import AppShell from '@/components/layout/AppShell'
 import PageWrapper from '@/components/layout/PageWrapper'
@@ -176,12 +181,14 @@ function StatusDropdown({
 
 // ─── Issue card ───────────────────────────────────────────────────────────────
 
-function IssueCard({
+function IssueCardVisual({
   issue,
   onStatusChange,
+  dragging,
 }: {
   issue: IssueRow
   onStatusChange: (id: string, status: string) => void
+  dragging?: boolean
 }) {
   const accent = priorityAccent(issue.priority)
 
@@ -198,8 +205,10 @@ function IssueCard({
         padding: '11px 12px',
         backdropFilter: 'blur(12px)',
         WebkitBackdropFilter: 'blur(12px)',
-        boxShadow: '0 1px 0 rgba(255,255,255,0.04) inset, 0 4px 12px -4px rgba(0,0,0,0.22)',
-        cursor: 'default',
+        boxShadow: dragging
+          ? '0 1px 0 rgba(255,255,255,0.06) inset, 0 16px 32px -6px rgba(0,0,0,0.45)'
+          : '0 1px 0 rgba(255,255,255,0.04) inset, 0 4px 12px -4px rgba(0,0,0,0.22)',
+        cursor: dragging ? 'grabbing' : 'grab',
         transition: 'border-color .15s, box-shadow .15s',
       }}
       onMouseEnter={e => {
@@ -253,6 +262,34 @@ function IssueCard({
         </p>
       )}
     </motion.div>
+  )
+}
+
+// Draggable wrapper — the visual card renders inside, hidden while dragging
+// (DragOverlay below shows the floating copy instead, which avoids fighting
+// Framer Motion's own transform usage on the card's layout animation).
+function IssueCard({
+  issue,
+  onStatusChange,
+}: {
+  issue: IssueRow
+  onStatusChange: (id: string, status: string) => void
+}) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: issue.id })
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        opacity: isDragging ? 0 : 1,
+        touchAction: 'none',
+      }}
+    >
+      <IssueCardVisual issue={issue} onStatusChange={onStatusChange} />
+    </div>
   )
 }
 
@@ -323,8 +360,18 @@ function KanbanColumn({
   issues: IssueRow[]
   onStatusChange: (id: string, status: string) => void
 }) {
+  const { setNodeRef, isOver } = useDroppable({ id: col.key })
+
   return (
-    <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0 }}>
+    <div
+      ref={setNodeRef}
+      style={{
+        flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0,
+        borderRadius: 12, padding: 6, margin: -6,
+        background: isOver ? 'var(--surface-2)' : 'transparent',
+        transition: 'background .12s',
+      }}
+    >
       {/* Column header */}
       <div style={{
         display: 'flex', alignItems: 'center', gap: 8,
@@ -615,6 +662,23 @@ export default function MaintenancePage() {
   const { orgId, issues, properties: ctxProperties, loading, refreshIssues, updateIssueStatus } = useOrgData()
   const [showModal,    setShowModal]    = useState(false)
   const [selectedTab,  setSelectedTab]  = useState('open')
+  const [activeIssueId, setActiveIssueId] = useState<string | null>(null)
+
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
+
+  function handleDragStart(event: DragStartEvent) {
+    setActiveIssueId(String(event.active.id))
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    setActiveIssueId(null)
+    const overId = event.over?.id
+    if (!overId) return
+    const issueId = String(event.active.id)
+    const newStatus = String(overId)
+    const issue = issues.find(i => i.id === issueId)
+    if (issue && issue.status !== newStatus) handleStatusChange(issueId, newStatus)
+  }
 
   // Derive property options with units from cached properties
   const properties: PropertyOption[] = ctxProperties.map(p => ({
@@ -635,6 +699,8 @@ export default function MaintenancePage() {
     acc[col.key] = issues.filter(i => i.status === col.key)
     return acc
   }, {})
+
+  const activeIssue = activeIssueId ? issues.find(i => i.id === activeIssueId) ?? null : null
 
   return (
     <>
@@ -738,16 +804,23 @@ export default function MaintenancePage() {
           ) : (
             <>
               {/* ── Desktop: Kanban board ──────────────────────────────── */}
-              <div className="hidden md:flex" style={{ gap: 16, alignItems: 'flex-start' }}>
-                {COLUMNS.map(col => (
-                  <KanbanColumn
-                    key={col.key}
-                    col={col}
-                    issues={issuesByColumn[col.key] ?? []}
-                    onStatusChange={handleStatusChange}
-                  />
-                ))}
-              </div>
+              <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+                <div className="hidden md:flex" style={{ gap: 16, alignItems: 'flex-start' }}>
+                  {COLUMNS.map(col => (
+                    <KanbanColumn
+                      key={col.key}
+                      col={col}
+                      issues={issuesByColumn[col.key] ?? []}
+                      onStatusChange={handleStatusChange}
+                    />
+                  ))}
+                </div>
+                <DragOverlay>
+                  {activeIssue && (
+                    <IssueCardVisual issue={activeIssue} onStatusChange={() => {}} dragging />
+                  )}
+                </DragOverlay>
+              </DndContext>
 
               {/* ── Mobile: Tab bar + single-column list ──────────────── */}
               <div className="flex md:hidden flex-col" style={{ gap: 12 }}>
