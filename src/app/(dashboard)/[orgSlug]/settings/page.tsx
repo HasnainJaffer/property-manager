@@ -341,7 +341,7 @@ export default function SettingsPage() {
                   type="text"
                   value={name}
                   onChange={e => setName(e.target.value)}
-                  placeholder="e.g. Syster Properties Ltd"
+                  placeholder="Your organisation name"
                   disabled={loading}
                   style={{ width: '100%', boxSizing: 'border-box' }}
                 />
